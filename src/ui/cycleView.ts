@@ -118,6 +118,9 @@ export function predictionView(records: readonly CycleRecord[], exitPc: number, 
 export type TimelineRow = {
   slot: Slot;
   fetchedAt: number;
+  pendingAt: number | null;
+  keptAt: number | null;
+  recovered: boolean;
   flushedAt: number | null;
   stages: (Stage | null)[];
 };
@@ -131,6 +134,10 @@ export function buildTimeline(records: readonly CycleRecord[]): TimelineRow[] {
       rows.set(fetched.id, {
         slot: fetched,
         fetchedAt: record.cycle,
+        pendingAt: record.speculation.IF === "pending" ? record.cycle : null,
+        keptAt: null,
+        // A redirect to the program exit has no subsequent fetch to mark.
+        recovered: records[column - 1]?.resolution?.redirect === true,
         flushedAt: null,
         stages: Array<Stage | null>(records.length).fill(null),
       });
@@ -138,7 +145,11 @@ export function buildTimeline(records: readonly CycleRecord[]): TimelineRow[] {
     for (const stage of stageOrder) {
       const slot = record.stages[stage];
       const row = slot && rows.get(slot.id);
-      if (row) row.stages[column] = stage;
+      if (!row) continue;
+      row.stages[column] = stage;
+      if ((stage === "IF" || stage === "ID") && record.speculation[stage] === "keep") {
+        row.keptAt = record.cycle;
+      }
     }
     for (const { slot } of record.flushed) {
       const row = rows.get(slot.id);
@@ -146,4 +157,31 @@ export function buildTimeline(records: readonly CycleRecord[]): TimelineRow[] {
     }
   }
   return [...rows.values()];
+}
+
+/** The timeline starts at cycle 1. Leave cells beyond each instruction's lifetime blank. */
+export function traceState(row: TimelineRow, cycle: number) {
+  if (!row.stages[cycle - 1]) return null;
+  if (cycle === row.flushedAt) return "flushed";
+  if (row.keptAt !== null) return "kept";
+  if (row.recovered) return "recovered";
+  if (cycle === row.pendingAt) return "pending";
+  return null;
+}
+
+/** The fixed demo has one branch and ends with the target's register write. */
+export function recoveryPath(records: readonly CycleRecord[]) {
+  const branch = records.find((record) => record.resolution);
+  const writeBack = records.at(-1);
+  if (!branch?.resolution || !writeBack?.write) {
+    throw new Error("The recovery trace needs a completed Branch demo prediction.");
+  }
+  const { resolution } = branch;
+  return {
+    resolution,
+    resolvedAt: branch.cycle,
+    writeBackAt: writeBack.cycle,
+    // Both scenarios have the same branch. Show only the instructions after it.
+    rows: buildTimeline(records).filter((row) => row.fetchedAt > resolution.prediction.cycle),
+  };
 }

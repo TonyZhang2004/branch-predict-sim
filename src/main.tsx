@@ -4,6 +4,7 @@ import "@fontsource/source-code-pro/latin-400.css";
 import "@fontsource/source-code-pro/latin-600.css";
 import "./styles/simulator.css";
 import "./styles/pipeline.css";
+import "./styles/timeline.css";
 import { App } from "./ui/App";
 
 createRoot(document.getElementById("root")!).render(

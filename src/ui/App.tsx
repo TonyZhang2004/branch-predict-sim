@@ -1,11 +1,13 @@
 import { useState, type KeyboardEvent } from "react";
 import { WORD_BYTES } from "../core/instruction";
+import { branchDemo } from "../examples/programs";
 import type { PlaybackSnapshot } from "../playback/controller";
 import { predictionView, type PredictionView, type Stage } from "./cycleView";
 import { Pipeline } from "./Pipeline";
 import { PlaybackControls } from "./PlaybackControls";
 import { ProgramList } from "./ProgramList";
 import { Registers } from "./Registers";
+import { RecoveryTrace } from "./RecoveryTrace";
 import { Timeline } from "./Timeline";
 import { usePlayback } from "./usePlayback";
 
@@ -84,6 +86,7 @@ export function App() {
       <PlaybackControls controller={controller} snapshot={snapshot} prediction={prediction} />
       <RunView key={snapshot.runId} snapshot={snapshot} prediction={prediction} exitPc={exitPc} />
       <Timeline records={snapshot.records} />
+      {snapshot.program === branchDemo && snapshot.cpu.done && <RecoveryTrace />}
     </main>
   );
 }

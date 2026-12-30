@@ -6,7 +6,9 @@ import {
   formatInstruction,
   forwardingPaths,
   predictionView,
+  recoveryPath,
   referencedRegisters,
+  traceState,
 } from "../../src/ui/cycleView";
 import { run } from "../core/run";
 
@@ -126,6 +128,41 @@ describe("prediction captions", () => {
 });
 
 describe("cycle timeline", () => {
+  it("tracks kept work only after confirmation and leaves all other cells empty", () => {
+    const { records } = run(branchDemo, 10, "always-taken");
+    const pending = buildTimeline(records.slice(0, 2))[1]!;
+    expect(traceState(pending, 2)).toBe("pending");
+    const { rows, resolvedAt, writeBackAt } = recoveryPath(records);
+    expect([resolvedAt, writeBackAt]).toEqual([3, 6]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.keptAt).toBe(3);
+    expect(Array.from({ length: 8 }, (_, i) => traceState(rows[0]!, i + 1))).toEqual([
+      null,
+      "kept",
+      "kept",
+      "kept",
+      "kept",
+      "kept",
+      null,
+      null,
+    ]);
+    expect(traceState(pending, 2)).toBe("pending");
+  });
+
+  it("keeps discarded loop visits separate from later recovery fetches", () => {
+    const { records } = run(countdown, 20, "always-not-taken");
+    const rows = buildTimeline(records);
+    expect(rows.filter((row) => row.recovered).map((row) => row.fetchedAt)).toEqual([6, 10]);
+    const exits = rows.filter((row) => row.slot.pc === 12);
+    expect(exits.map((row) => row.flushedAt)).toEqual([5, 9, null]);
+    expect(exits.map((row) => row.keptAt)).toEqual([null, null, 13]);
+    expect(records.map((r) => traceState(exits[0]!, r.cycle)).filter(Boolean)).toEqual([
+      "pending",
+      "flushed",
+    ]);
+    expect(buildTimeline(run(countdown).records).some((row) => row.recovered)).toBe(false);
+  });
+
   it("includes only elapsed cycles and instructions actually fetched", () => {
     expect(buildTimeline([])).toEqual([]);
     const { records } = run(countdown, 5);

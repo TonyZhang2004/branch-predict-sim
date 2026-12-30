@@ -271,74 +271,33 @@
     padding-block: 4px;
   }
 
-  & .timeline summary {
-    color: var(--blue);
-    font-weight: 600;
-    font-size: 18px;
-    padding: 8px;
-    cursor: pointer;
-    width: fit-content;
+  & .marked {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5ch;
   }
 
-  & .timeline summary::marker {
-    color: var(--ink);
+  & .mark {
+    width: 1em;
+    height: 1em;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
-  & .timeline summary:hover,
+  & [data-correct="true"] {
+    color: var(--correct);
+  }
+
+  & [data-correct="false"] {
+    color: var(--wrong);
+  }
+
   & .register-heading button:hover {
     text-decoration: underline;
     text-underline-offset: 4px;
-  }
-
-  & .timeline p {
-    color: var(--secondary);
-    padding: 8px;
-  }
-
-  & .table-scroll {
-    position: relative;
-    margin-top: 6px;
-    overflow-x: auto;
-  }
-
-  & table {
-    border-spacing: 0;
-    font-size: 14px;
-    width: 100%;
-  }
-
-  & :is(td, th) {
-    padding: 5px 1px;
-    min-width: 36px;
-    text-align: center;
-    border-bottom: 1px solid #d9dfe5;
-  }
-
-  & th:first-child {
-    position: sticky;
-    left: 0;
-    text-align: left;
-    background: white;
-    white-space: nowrap;
-    padding-inline: 6px;
-    border-right: 1px solid var(--line);
-  }
-
-  & thead th:last-child {
-    background: var(--blue);
-    color: white;
-  }
-
-  & td[data-flushed] {
-    color: var(--wrong);
-    background: var(--flushed);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  & tfoot td {
-    font-size: 13px;
-    color: var(--secondary);
   }
 }
 

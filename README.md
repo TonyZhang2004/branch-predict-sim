@@ -28,6 +28,10 @@ Select **Branch demo**, choose a policy and step to cycle 3. The branch at `0x00
 
 In all three runs, only x4 changes. **Pending** marks instructions fetched behind an unresolved prediction. A red × in the timeline marks each discarded instruction's final stage. None of these instructions can write a register.
 
+Open **Cycle timeline** during either example. A navy column header marks each prediction's resolution. Follow the green check for work that continues or the blue arrow for the corrected fetch. The **Cycles lost** row shows the delay at each resolution.
+
+After **Branch demo** finishes, open **Recovery trace** to compare Always taken and Always not taken on one time axis. Both traces run independently of playback. The shared branch is omitted so you can see why the same instruction at `0x0C` writes back in cycle 6 or cycle 8.
+
 This model knows branch targets at fetch and resolves branches at the end of execute. A redirect delays the next useful instruction by two cycles even if only one slot was occupied. A redirect to the exit adds no time because only the pipeline drain remains.
 
 ## Run the checks
