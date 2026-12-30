@@ -1,12 +1,27 @@
 # Branch prediction simulator
 
-This TypeScript engine models a single-issue, in-order CPU with five stages. The current baseline waits for each branch to resolve in execute. Fetch pauses for two cycles while older instructions continue through the pipeline.
+Step through a five-stage, single-issue CPU in the browser. The current baseline waits for each branch to resolve in execute. Fetch pauses for two cycles while older instructions continue through the pipeline.
+
+## Run the simulator
+
+Use Node.js 24 and npm. Run `npm ci` and then `npm run dev` from the repository root. Open the local URL printed by Vite.
+
+- Choose **Countdown** or **Branch demo**. Use Play, Pause and Step to follow the instructions. At 1× the clock advances once per second.
+- With the simulator focused, press Space to play or pause and Right Arrow to advance one cycle. Buttons and the program selector retain their native keyboard behavior.
+- Focus an occupied stage to highlight its instruction in the program. Expand **Cycle timeline** to see each visit to a loop address on its own row.
+- At cycle 5 of Countdown, the branch reads 2 from MEM as WB commits 3 to x1. The arrow shows which value the comparison uses.
+
+The [playback controller](src/playback/controller.ts) drives the engine and keeps a record of each cycle. The [React views](src/ui/) render these records. Changing animation speed or enabling reduced motion preserves the instruction trace.
+
+Run `npm run build` to produce the static site in `dist/` and `npm run preview` to serve it locally. The bundle includes Source Code Pro and uses relative asset paths.
 
 ## Run the checks
 
-Use Node.js 24 and npm. From the repository root, run `npm ci` and then `npm run check` for strict TypeScript checks and the Vitest suite. Use `npm test` to run just the tests.
+Run `npm run check` for strict TypeScript checks and the Vitest suite. Use `npm test` for just the unit tests.
 
-## Step through a program
+Install the Chromium headless shell once with `npx playwright install chromium --only-shell`. Run `npm run test:browser` to build the app and test it under the `/branch-predict-sim/` subpath on a local preview server.
+
+## Use the engine directly
 
 ```ts
 import { createCpu, step } from "./src/core/cpu";
@@ -21,7 +36,7 @@ for (let tick = step(initial); tick; tick = step(tick.state)) {
 
 Each call to `step` returns the next immutable CPU state and a [cycle record](src/core/state.ts). Stages show the instructions active during that cycle. Registers reflect writes committed by its end. The first fetch occurs in cycle 1, and stepping after the last write-back returns `null`. Reuse `initial` to replay the run.
 
-The [countdown example](src/examples/programs.ts) retires eight instructions in 18 cycles. Its branch takes the loop twice and falls through once. In cycle 5 the branch reads the decrement's result from MEM even as an older value reaches WB.
+The [countdown example](src/examples/programs.ts) retires eight instructions in 18 cycles. Its branch takes the loop twice and falls through once.
 
 ## Program format
 

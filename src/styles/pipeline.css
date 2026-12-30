@@ -1,0 +1,133 @@
+.simulator .pipeline {
+  margin: 32px auto 12px;
+
+  & .pipeline-scroll {
+    overflow-x: auto;
+  }
+
+  & .track {
+    position: relative;
+    min-width: 576px;
+    container-type: inline-size;
+  }
+
+  & .stages {
+    /* At full width each stage spans 136px with a 20px connector. */
+    --gap: calc(100cqi * 20 / 760);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: var(--gap);
+  }
+
+  & .station {
+    position: relative;
+    min-width: 0;
+    text-align: center;
+    font-size: 15px;
+    padding: 5px 8px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  & .station + .station::before {
+    content: "";
+    position: absolute;
+    top: 54%;
+    right: 100%;
+    width: calc(var(--gap) + 2px);
+    height: 1.5px;
+    background: var(--border);
+  }
+
+  & .station:focus-visible {
+    outline-offset: -3px;
+  }
+
+  & h2 {
+    font-size: 26px;
+    line-height: 1.06;
+  }
+
+  & .slot {
+    margin-top: 9px;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius);
+    font-size: 16px;
+    line-height: 1.25;
+  }
+
+  & .empty {
+    color: var(--secondary);
+    border: 1px dashed var(--border);
+  }
+
+  & .blocked {
+    font-weight: 600;
+    border: 1.5px solid var(--border);
+    gap: 8px;
+  }
+
+  & .blocked::before {
+    content: "";
+    border-inline: 3px solid var(--secondary);
+    width: 3px;
+    height: 13px;
+  }
+
+  & .instruction {
+    flex-direction: column;
+    background: var(--selection);
+    position: relative;
+    z-index: 1;
+  }
+
+  & [data-stage="EX"] .instruction {
+    box-shadow: inset 0 0 0 1.5px var(--blue);
+  }
+
+  & .forwarding {
+    display: block;
+    width: 100%;
+    font: inherit;
+    fill: var(--blue);
+    font-weight: 600;
+  }
+
+  & .forwarding path {
+    stroke: var(--blue);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    fill: none;
+  }
+
+  & .caption {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding: 3px 2px 0;
+  }
+}
+
+@container (max-width: 684px) {
+  .simulator .pipeline .station,
+  .simulator .pipeline .station .slot {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .simulator .pipeline .station:not([data-stage="IF"]) .instruction {
+    animation: pipeline-advance 180ms ease-out;
+  }
+}
+
+@keyframes pipeline-advance {
+  from {
+    /* The preceding station is one slot, two insets and a connector away. */
+    transform: translateX(calc(-100% - 18px - var(--gap)));
+  }
+}
