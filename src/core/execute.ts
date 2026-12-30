@@ -16,6 +16,6 @@ export function execute(
 
   // Suppress writes to x0 before the result can enter either bypass path.
   const { rd } = instruction;
-  const value = (instruction.op === "SUB" ? left - right : left + right) | 0;
-  return { write: rd === 0 ? null : Object.freeze({ rd, value }), branch: null };
+  const value = (instruction.op === "SUB" ? left - right : left + right) | 0; // | 0 converts the result into signed int
+  return { write: rd === 0 ? null : Object.freeze({ rd, value }), branch: null }; // discards writes to reg 0
 }

@@ -7,6 +7,7 @@ export function resolveOperands(
 ): Operands {
   function read(register: number, captured: number): Operand {
     // A matching writer in MEM is one instruction newer than the one in WB.
+    // preventing Read-After-Write problem
     if (mem?.rd === register) {
       return Object.freeze({ value: mem.value, source: "MEM" });
     }
