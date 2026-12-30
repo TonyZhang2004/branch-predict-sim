@@ -1,19 +1,34 @@
 # Branch prediction simulator
 
-Step through a five-stage, single-issue CPU in the browser. The current baseline waits for each branch to resolve in execute. Fetch pauses for two cycles while older instructions continue through the pipeline.
+Step through a five-stage, single-issue CPU in the browser. See what the processor fetches before a branch resolves, which instructions survive, and how a wrong prediction affects execution time.
 
 ## Run the simulator
 
 Use Node.js 24 and npm. Run `npm ci` and then `npm run dev` from the repository root. Open the local URL printed by Vite.
 
 - Choose **Countdown** or **Branch demo**. Use Play, Pause and Step to follow the instructions. At 1× the clock advances once per second.
-- With the simulator focused, press Space to play or pause and Right Arrow to advance one cycle. Buttons and the program selector retain their native keyboard behavior.
+- Choose **Wait** (the default), **Always taken** or **Always not taken**. Changing the program or policy starts a fresh trace at cycle 0 and preserves playback speed. Reset and Replay keep both choices.
+- With the simulator focused, press Space to play or pause and Right Arrow to advance one cycle. Buttons and selectors retain their native keyboard behavior.
 - Focus an occupied stage to highlight its instruction in the program. Expand **Cycle timeline** to see each visit to a loop address on its own row.
 - At cycle 5 of Countdown, the branch reads 2 from MEM as WB commits 3 to x1. The arrow shows which value the comparison uses.
 
 The [playback controller](src/playback/controller.ts) drives the engine and keeps a record of each cycle. The [React views](src/ui/) render these records. Changing animation speed or enabling reduced motion preserves the instruction trace.
 
 Run `npm run build` to produce the static site in `dist/` and `npm run preview` to serve it locally. The bundle includes Source Code Pro and uses relative asset paths.
+
+## Try a prediction
+
+Select **Branch demo**, choose a policy and step to cycle 3. The branch at `0x00` is taken because x1 is 1. The target at `0x0C` increments x4.
+
+| Policy | What happens in cycle 3 | Finish |
+| --- | --- | --- |
+| Wait | Fetch has waited two cycles for EX. It can fetch the target in cycle 4. | Cycle 8 |
+| Always taken | The target is already in decode. **Keep** confirms it can continue. | Cycle 6 |
+| Always not taken | **Flushed** marks `0x04` and `0x08`. Fetch restarts at `0x0C` in cycle 4. | Cycle 8 |
+
+In all three runs, only x4 changes. **Pending** marks instructions fetched behind an unresolved prediction. A red × in the timeline marks each discarded instruction's final stage. None of these instructions can write a register.
+
+This model knows branch targets at fetch and resolves branches at the end of execute. A redirect delays the next useful instruction by two cycles even if only one slot was occupied. A redirect to the exit adds no time because only the pipeline drain remains.
 
 ## Run the checks
 
@@ -27,16 +42,18 @@ Install the Chromium headless shell once with `npx playwright install chromium -
 import { createCpu, step } from "./src/core/cpu";
 import { countdown } from "./src/examples/programs";
 
-const initial = createCpu(countdown);
+const initial = createCpu(countdown, "always-taken");
 for (let tick = step(initial); tick; tick = step(tick.state)) {
-  const { cycle, stages, branch } = tick.record;
-  console.log(cycle, stages.EX?.pc, branch);
+  const { cycle, stages, resolution, flushed } = tick.record;
+  console.log(cycle, stages.EX?.pc, resolution, flushed);
 }
 ```
 
 Each call to `step` returns the next immutable CPU state and a [cycle record](src/core/state.ts). Stages show the instructions active during that cycle. Registers reflect writes committed by its end. The first fetch occurs in cycle 1, and stepping after the last write-back returns `null`. Reuse `initial` to replay the run.
 
-The [countdown example](src/examples/programs.ts) retires eight instructions in 18 cycles. Its branch takes the loop twice and falls through once.
+The [policy](src/predictors/static.ts) defaults to `"wait"`. The [countdown example](src/examples/programs.ts) retires eight instructions in 18 cycles with `"wait"`, 14 with `"always-taken"` and 16 with `"always-not-taken"`. Its branch takes the loop twice and falls through once.
+
+Each predicted branch carries its original forecast in `slot.prediction`. At EX, `resolution` records the direction match and whether the successor address requires a redirect. Those can differ when the target equals fall-through. `speculation` describes younger slots, `flushed` identifies discarded work, and `nextPc` is the following fetch address.
 
 ## Program format
 

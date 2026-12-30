@@ -1,10 +1,11 @@
 import { createCpu, step } from "../../src/core/cpu";
 import type { Program } from "../../src/core/instruction";
 import type { CycleRecord } from "../../src/core/state";
+import type { PredictionPolicy } from "../../src/predictors/static";
 
 /** Collect a bounded trace for assertions. The engine itself retains no history. */
-export function run(program: Program, maxCycles = 1000) {
-  let state = createCpu(program);
+export function run(program: Program, maxCycles = 1000, policy: PredictionPolicy = "wait") {
+  let state = createCpu(program, policy);
   const records: CycleRecord[] = [];
   while (records.length < maxCycles) {
     const next = step(state);

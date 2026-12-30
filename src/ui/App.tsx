@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { WORD_BYTES } from "../core/instruction";
 import type { PlaybackSnapshot } from "../playback/controller";
-import type { Stage } from "./cycleView";
+import { predictionView, type PredictionView, type Stage } from "./cycleView";
 import { Pipeline } from "./Pipeline";
 import { PlaybackControls } from "./PlaybackControls";
 import { ProgramList } from "./ProgramList";
@@ -9,7 +9,15 @@ import { Registers } from "./Registers";
 import { Timeline } from "./Timeline";
 import { usePlayback } from "./usePlayback";
 
-function RunView({ snapshot }: { snapshot: PlaybackSnapshot }) {
+function RunView({
+  snapshot,
+  prediction,
+  exitPc,
+}: {
+  snapshot: PlaybackSnapshot;
+  prediction: PredictionView | null;
+  exitPc: number;
+}) {
   const { cpu, records, program, status } = snapshot;
   const [focused, setFocused] = useState<Stage | null>(null);
   const record = records.at(-1);
@@ -19,9 +27,10 @@ function RunView({ snapshot }: { snapshot: PlaybackSnapshot }) {
     <>
       <Pipeline
         record={record}
-        exitPc={program.instructions.length * WORD_BYTES}
+        exitPc={exitPc}
+        prediction={prediction}
         summary={
-          cpu.done
+          cpu.done && !prediction
             ? `${cpu.retired} retired · ${records.filter((r) => r.fetchStatus === "blocked").length} fetch waits`
             : null
         }
@@ -42,6 +51,11 @@ function RunView({ snapshot }: { snapshot: PlaybackSnapshot }) {
 
 export function App() {
   const { controller, snapshot } = usePlayback();
+  const exitPc = snapshot.program.instructions.length * WORD_BYTES;
+  const prediction =
+    snapshot.cpu.policy === "wait"
+      ? null
+      : predictionView(snapshot.records, exitPc, snapshot.cpu.done);
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -67,8 +81,8 @@ export function App() {
       onKeyDown={onKeyDown}
       aria-keyshortcuts="Space ArrowRight"
     >
-      <PlaybackControls controller={controller} snapshot={snapshot} />
-      <RunView key={snapshot.runId} snapshot={snapshot} />
+      <PlaybackControls controller={controller} snapshot={snapshot} prediction={prediction} />
+      <RunView key={snapshot.runId} snapshot={snapshot} prediction={prediction} exitPc={exitPc} />
       <Timeline records={snapshot.records} />
     </main>
   );

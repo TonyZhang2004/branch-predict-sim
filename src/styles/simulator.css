@@ -3,6 +3,11 @@
   --secondary: #575757;
   --blue: #174a79;
   --selection: #d6edff;
+  --correct: #086319;
+  --kept: #d1f4ce;
+  --wrong: #b51719;
+  --flushed: #ffe0e0;
+  --pending: #965b00;
   --line: #a1aab3;
   --border: #757c82;
   --radius: 6px;
@@ -103,25 +108,36 @@
 
   & .heading {
     padding: 0 4px 12px;
-    gap: 12px 20px;
+    gap: 12px 16px;
     flex-wrap: wrap;
     border-bottom: 1px solid var(--line);
   }
 
-  & .program-picker {
+  & .pickers {
+    display: flex;
+    gap: 12px;
+  }
+
+  & .picker {
     position: relative;
+    font-size: 14px;
+    color: var(--secondary);
   }
 
   & select {
+    display: block;
     appearance: none;
     padding-right: 34px;
+    margin-top: 3px;
+    font-size: 16px;
+    color: var(--ink);
   }
 
-  & .program-picker svg {
+  & .picker svg {
     pointer-events: none;
     position: absolute;
     right: 9px;
-    top: calc(50% - 8px);
+    bottom: 8px;
   }
 
   & .readout {
@@ -280,6 +296,7 @@
   }
 
   & .table-scroll {
+    position: relative;
     margin-top: 6px;
     overflow-x: auto;
   }
@@ -312,13 +329,33 @@
     color: white;
   }
 
+  & td[data-flushed] {
+    color: var(--wrong);
+    background: var(--flushed);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
   & tfoot td {
     font-size: 13px;
     color: var(--secondary);
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 800px) {
+  .simulator {
+    & .heading,
+    & .readout {
+      gap: 12px;
+    }
+
+    & .readout {
+      font-size: 16px;
+    }
+  }
+}
+
+@media (max-width: 755px) {
   .simulator {
     & .toolbar,
     & .heading {
@@ -326,16 +363,15 @@
       justify-content: space-between;
     }
 
-    & .readout {
-      margin: 0;
+    & .pickers {
+      order: 1;
       width: 100%;
-      justify-content: space-between;
-      text-align: left;
-      font-size: 16px;
+      display: grid;
+      grid-template-columns: 44fr 56fr;
     }
 
-    & .readout span:last-child {
-      text-align: right;
+    & select {
+      width: 100%;
     }
 
     & .speed {
@@ -384,21 +420,59 @@
       min-height: 40px;
     }
 
+    & .picker svg {
+      bottom: 12px;
+    }
+
     & .speed-options button {
       min-width: 0;
     }
   }
 }
 
-@media (max-width: 365px) {
+@media (max-width: 420px) {
   .simulator {
     & h1 {
       font-size: 23px;
     }
 
+    & .pickers {
+      gap: 8px;
+    }
+
+    & select {
+      padding-inline: 7px 24px;
+    }
+
+    & .picker svg {
+      right: 6px;
+    }
+
     & select,
     & .caption {
       font-size: 14px;
+    }
+  }
+}
+
+@media (max-width: 389px) {
+  .simulator {
+    /* Keep IF, ID and EX together during a redirect. */
+    width: min(342px, 100% - 24px);
+  }
+}
+
+@media (max-width: 345px) {
+  .simulator {
+    & .pickers {
+      grid-template-columns: 1fr;
+    }
+    & .readout {
+      font-size: 14px;
+      gap: 6px;
+    }
+    & .readout span {
+      min-width: 0;
     }
   }
 }

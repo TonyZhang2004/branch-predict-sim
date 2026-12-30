@@ -1,10 +1,18 @@
 import { branchDemo, countdown } from "../examples/programs";
 import { speeds, type PlaybackController, type PlaybackSnapshot } from "../playback/controller";
+import type { PredictionPolicy } from "../predictors/static";
+import type { PredictionView } from "./cycleView";
 
 const programs = [
   { label: "Countdown", program: countdown },
   { label: "Branch demo", program: branchDemo },
 ];
+
+const policies = [
+  { label: "Wait", value: "wait" },
+  { label: "Always taken", value: "always-taken" },
+  { label: "Always not taken", value: "always-not-taken" },
+] as const satisfies readonly { label: string; value: PredictionPolicy }[];
 
 const statusLabels = {
   ready: "Ready",
@@ -13,41 +21,77 @@ const statusLabels = {
   complete: "Complete",
 };
 
-type Props = { controller: PlaybackController; snapshot: PlaybackSnapshot };
+type Props = {
+  controller: PlaybackController;
+  snapshot: PlaybackSnapshot;
+  prediction: PredictionView | null;
+};
 
-export function PlaybackControls({ controller, snapshot }: Props) {
+function Picker({
+  label,
+  options,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  options: readonly { label: string }[];
+  selected: number;
+  onSelect: (index: number) => void;
+}) {
+  return (
+    <label className="picker">
+      {label}
+      <select value={selected} onChange={(event) => onSelect(event.currentTarget.selectedIndex)}>
+        {options.map((option, index) => (
+          <option value={index} key={option.label}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <svg aria-hidden="true" viewBox="0 0 16 16">
+        <path d="m3 6 5 5 5-5" />
+      </svg>
+    </label>
+  );
+}
+
+export function PlaybackControls({ controller, snapshot, prediction }: Props) {
   const { cpu, program, speed, status } = snapshot;
   const playing = status === "playing";
   const action = playing ? "Pause" : cpu.done ? "Replay" : "Play";
+  const result = prediction?.current;
+  const announcement = result
+    ? [`${result.title} at ${result.pc}`, result.discarded, result.action, result.cost]
+    : [prediction?.title];
 
   return (
     <header>
       <div className="heading">
         <h1>Pipeline</h1>
-        <div className="program-picker">
-          <select
-            aria-label="Program"
-            value={programs.findIndex((item) => item.program === program)}
-            onChange={(event) =>
-              controller.load(programs[event.currentTarget.selectedIndex]!.program)
-            }
-          >
-            {programs.map(({ label }, index) => (
-              <option value={index} key={label}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <svg aria-hidden="true" viewBox="0 0 16 16">
-            <path d="m3 6 5 5 5-5" />
-          </svg>
+        <div className="pickers">
+          <Picker
+            label="Program"
+            options={programs}
+            selected={programs.findIndex((item) => item.program === program)}
+            onSelect={(index) => controller.load(programs[index]!.program)}
+          />
+          <Picker
+            label="Prediction"
+            options={policies}
+            selected={policies.findIndex((item) => item.value === cpu.policy)}
+            onSelect={(index) => controller.setPolicy(policies[index]!.value)}
+          />
         </div>
         <div className="readout">
-          <span>Cycle {cpu.cycle}</span>
+          {!prediction && <span>Cycle {cpu.cycle}</span>}
           <span>{statusLabels[status]}</span>
         </div>
         <span className="sr-only" role="status">
-          {playing ? "Playing" : `${statusLabels[status]}, cycle ${cpu.cycle}`}
+          {playing
+            ? "Playing"
+            : [`${statusLabels[status]}, cycle ${cpu.cycle}`, ...announcement]
+                .filter(Boolean)
+                .join(". ")}
         </span>
       </div>
       <div className="toolbar">

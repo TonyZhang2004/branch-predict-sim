@@ -5,6 +5,7 @@ import {
   formatAddress,
   formatInstruction,
   forwardingPaths,
+  predictionView,
   referencedRegisters,
 } from "../../src/ui/cycleView";
 import { run } from "../core/run";
@@ -66,6 +67,64 @@ describe("forwarding paths", () => {
   });
 });
 
+describe("prediction captions", () => {
+  it("waits for EX before showing a result and never schedules an already fetched target", () => {
+    const { records } = run(branchDemo, 10, "always-taken");
+    expect(predictionView(records.slice(0, 2), 16, false)).toMatchObject({
+      title: "Predict taken · 0x0C",
+      current: null,
+      last: null,
+    });
+    const hit = predictionView(records.slice(0, 3), 16, false);
+    expect(hit.current).toMatchObject({
+      pc: "0x00",
+      cost: "No flush",
+      action: "0x0C already in decode",
+    });
+    expect(predictionView(records, 16, true)).toMatchObject({
+      title: "2 retired · 0 cycles lost",
+      current: null,
+      last: hit.current,
+    });
+  });
+
+  it("reports a single discarded slot and the full two-cycle delay for each redirect", () => {
+    const { records } = run(countdown, 20, "always-not-taken");
+    const miss = predictionView(records.slice(0, 5), 16, false);
+    expect(miss.current).toMatchObject({
+      predicted: { address: "0x0C", direction: "not taken" },
+      actual: { address: "0x04", direction: "taken" },
+      discarded: "1 flushed",
+      cost: "+2 cycles",
+      action: "Next fetch 0x04",
+    });
+    expect(predictionView(records.slice(0, 6), 16, false)).toMatchObject({
+      title: "Fetch resumed at 0x04",
+      current: null,
+      last: miss.current,
+    });
+    expect(predictionView(records, 16, true)).toMatchObject({
+      title: "8 retired · 4 cycles lost",
+      last: { cycle: 13, correct: true },
+    });
+  });
+
+  it("can show a wrong direction with no flush and an immediate exit", () => {
+    const { records } = run(
+      {
+        instructions: [{ op: "BEQ", rs1: 0, rs2: 0, target: 4 }],
+      },
+      3,
+      "always-not-taken",
+    );
+    expect(predictionView(records, 4, false).current).toMatchObject({
+      title: "Misprediction",
+      cost: "No flush",
+      action: "Program exit",
+    });
+  });
+});
+
 describe("cycle timeline", () => {
   it("includes only elapsed cycles and instructions actually fetched", () => {
     expect(buildTimeline([])).toEqual([]);
@@ -87,5 +146,19 @@ describe("cycle timeline", () => {
       expect(stages.indexOf("IF")).toBe(fetchedAt - 1);
       expect(stages.filter(Boolean)).toEqual(["IF", "ID", "EX", "MEM", "WB"]);
     }
+  });
+
+  it("marks the last cell of only the discarded visits, including a branch fetched during EX", () => {
+    const { records } = run(countdown, 20, "always-taken");
+    const rows = buildTimeline(records);
+    expect(rows.filter((row) => row.slot.pc === 8).map((row) => row.flushedAt)).toEqual([
+      null,
+      null,
+      null,
+      9,
+    ]);
+    const discarded = rows.filter((row) => row.flushedAt !== null);
+    expect(discarded.map((row) => row.stages.filter(Boolean))).toEqual([["IF", "ID"], ["IF"]]);
+    expect(discarded.map((row) => row.stages[8])).toEqual(["ID", "IF"]);
   });
 });

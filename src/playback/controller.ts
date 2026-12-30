@@ -1,6 +1,7 @@
 import { createCpu, step as stepCpu } from "../core/cpu";
 import type { Program } from "../core/instruction";
 import type { CpuState, CycleRecord } from "../core/state";
+import type { PredictionPolicy } from "../predictors/static";
 import { type Clock, timeoutClock } from "./clock";
 
 export const speeds = [0.5, 1, 2, 4] as const;
@@ -59,6 +60,11 @@ export function createPlayback(program: Program, clock: Clock = timeoutClock) {
     return start(snapshot.program, initial, snapshot.speed, snapshot.runId + 1);
   }
 
+  function configure(next: Program, policy: PredictionPolicy) {
+    initial = createCpu(next, policy);
+    publish(start(next, initial, snapshot.speed, snapshot.runId + 1));
+  }
+
   return {
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
@@ -81,8 +87,10 @@ export function createPlayback(program: Program, clock: Clock = timeoutClock) {
       publish(restart());
     },
     load(next: Program) {
-      initial = createCpu(next);
-      publish(start(next, initial, snapshot.speed, snapshot.runId + 1));
+      configure(next, snapshot.cpu.policy);
+    },
+    setPolicy(policy: PredictionPolicy) {
+      if (policy !== snapshot.cpu.policy) configure(snapshot.program, policy);
     },
     setSpeed(speed: Speed) {
       if (speed !== snapshot.speed) publish({ ...snapshot, speed });

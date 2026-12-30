@@ -1,5 +1,5 @@
 import { type Instruction, isBranch, type Program } from "../core/instruction";
-import type { CycleRecord, Operand, Slot } from "../core/state";
+import type { BranchDecision, CycleRecord, Operand, Slot } from "../core/state";
 
 export type Stage = keyof CycleRecord["stages"];
 export const stageNames = {
@@ -57,9 +57,68 @@ export function forwardingPaths(record: CycleRecord): readonly ForwardingPath[] 
   return paths;
 }
 
+function describePath({ taken, nextPc }: BranchDecision) {
+  return { address: formatAddress(nextPc), direction: taken ? "taken" : "not taken" };
+}
+
+/** Keep the latest result readable after a brief resolution frame has passed. */
+function lastResolution(records: readonly CycleRecord[], exitPc: number) {
+  for (let i = records.length - 1; i >= 0; i--) {
+    const { cycle, resolution, flushed } = records[i]!;
+    if (!resolution) continue;
+    const { pc, prediction, actual, directionCorrect, redirect, lostCycles } = resolution;
+    const next = formatAddress(actual.nextPc);
+    const action =
+      actual.nextPc === exitPc
+        ? "Program exit"
+        : redirect
+          ? `Next fetch ${next}`
+          : `${next} already in decode`;
+    return {
+      cycle,
+      pc: formatAddress(pc),
+      title: directionCorrect ? "Correct prediction" : "Misprediction",
+      correct: directionCorrect,
+      predicted: describePath(prediction),
+      actual: describePath(actual),
+      cost: redirect ? `+${lostCycles} cycles` : "No flush",
+      discarded: redirect ? `${flushed.length} flushed` : null,
+      action,
+    };
+  }
+  return null;
+}
+
+export type PredictionView = ReturnType<typeof predictionView>;
+
+export function predictionView(records: readonly CycleRecord[], exitPc: number, complete: boolean) {
+  const record = records.at(-1);
+  const last = lastResolution(records, exitPc);
+  const current = record?.resolution ? last : null;
+  const pending = [record?.stages.ID, record?.stages.IF].find((slot) => slot?.prediction);
+  const nextPc = record?.nextPc ?? 0;
+  let title = nextPc === exitPc ? "Draining pipeline" : `Next fetch ${formatAddress(nextPc)}`;
+  let detail = "";
+
+  if (current) {
+    title = current.title;
+  } else if (complete) {
+    const lost = records.reduce((sum, r) => sum + (r.resolution?.lostCycles ?? 0), 0);
+    title = `${record?.retired ?? 0} retired · ${lost} cycles lost`;
+  } else if (pending?.prediction) {
+    const { address, direction } = describePath(pending.prediction);
+    title = `Predict ${direction} · ${address}`;
+    detail = `Branch ${formatAddress(pending.pc)} resolves in EX`;
+  } else if (records.at(-2)?.resolution?.redirect && record?.stages.IF) {
+    title = `Fetch resumed at ${formatAddress(record.stages.IF.pc)}`;
+  }
+  return { title, detail, current, last };
+}
+
 export type TimelineRow = {
   slot: Slot;
   fetchedAt: number;
+  flushedAt: number | null;
   stages: (Stage | null)[];
 };
 
@@ -72,6 +131,7 @@ export function buildTimeline(records: readonly CycleRecord[]): TimelineRow[] {
       rows.set(fetched.id, {
         slot: fetched,
         fetchedAt: record.cycle,
+        flushedAt: null,
         stages: Array<Stage | null>(records.length).fill(null),
       });
     }
@@ -79,6 +139,10 @@ export function buildTimeline(records: readonly CycleRecord[]): TimelineRow[] {
       const slot = record.stages[stage];
       const row = slot && rows.get(slot.id);
       if (row) row.stages[column] = stage;
+    }
+    for (const { slot } of record.flushed) {
+      const row = rows.get(slot.id);
+      if (row) row.flushedAt = record.cycle;
     }
   }
   return [...rows.values()];

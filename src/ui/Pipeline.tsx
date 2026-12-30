@@ -1,16 +1,19 @@
 import { useLayoutEffect, useRef } from "react";
-import type { CycleRecord, Slot } from "../core/state";
+import type { CycleRecord, Slot, Speculation } from "../core/state";
+import { PredictionCaption, PredictionHeading, SlotMarker } from "./Prediction";
 import {
   formatAddress,
   forwardingPaths,
   stageNames,
   stageOrder,
   type ForwardingPath,
+  type PredictionView,
   type Stage,
 } from "./cycleView";
 
 type Props = {
   record: CycleRecord | undefined;
+  prediction: PredictionView | null;
   exitPc: number;
   summary: string | null;
   paused: boolean;
@@ -42,6 +45,9 @@ function Forwarding({ paths }: { paths: readonly ForwardingPath[] }) {
             <text x={(from + to) / 2} y={depth + 19} textAnchor="middle">
               Forward x{register} = {value}
             </text>
+            <text className="forward-left" x={to - 18} y={depth + 5} textAnchor="end">
+              {source} forwards x{register} = {value}
+            </text>
           </g>
         );
       })}
@@ -56,13 +62,21 @@ function slotDetail(stage: Stage, record: CycleRecord, paths: readonly Forwardin
   return path && `x${path.register} = ${path.value}`;
 }
 
-function Instruction({ slot, detail }: { slot: Slot; detail: string | undefined }) {
+function Instruction({
+  slot,
+  detail,
+  speculation,
+}: {
+  slot: Slot;
+  detail: string | undefined;
+  speculation: Speculation;
+}) {
   return (
-    <div className="slot instruction">
+    <div className="slot instruction" data-speculation={speculation ?? undefined}>
       <strong>
         {formatAddress(slot.pc)} {slot.instruction.op}
       </strong>
-      {detail && <span>{detail}</span>}
+      {speculation ? <SlotMarker state={speculation} /> : detail && <span>{detail}</span>}
     </div>
   );
 }
@@ -92,10 +106,12 @@ function Caption({ record, exitPc, summary }: Pick<Props, "record" | "exitPc" | 
 }
 
 export function Pipeline(props: Props) {
-  const { record, paused, onFocusStage } = props;
+  const { record, prediction, paused, onFocusStage } = props;
   const paths = record ? forwardingPaths(record) : [];
   const track = useRef<HTMLDivElement>(null);
-  const firstActive = stageOrder.find((stage) => record?.stages[stage]) ?? "IF";
+  const firstActive = record?.resolution
+    ? "IF"
+    : (stageOrder.find((stage) => record?.stages[stage]) ?? "IF");
 
   // On phones, follow the leading occupied slot as the pipeline fills and drains.
   // Scroll just this region, leaving the controls and caption in place.
@@ -111,19 +127,20 @@ export function Pipeline(props: Props) {
     observer.observe(viewport);
     align(viewport, leading);
     return () => observer.disconnect();
-  }, [firstActive]);
+  }, [firstActive, record?.resolution]);
 
   // Pausing mid-transition leaves a fully readable, settled frame.
   useLayoutEffect(() => {
     if (paused) {
       track.current?.getAnimations({ subtree: true }).forEach((animation) => animation.finish());
     }
-  }, [paused]);
+  }, [paused, record]);
 
   return (
     <section className="pipeline" aria-label="Pipeline">
+      {prediction && <PredictionHeading view={prediction} cycle={record?.cycle ?? 0} />}
       <div className="pipeline-scroll" role="region" aria-label="Pipeline stages" tabIndex={0}>
-        <div className="track" ref={track}>
+        <div className="track" ref={track} data-leading={firstActive}>
           <div className="stages">
             {stageOrder.map((stage) => {
               const slot = record?.stages[stage];
@@ -144,11 +161,14 @@ export function Pipeline(props: Props) {
                       key={slot.id}
                       slot={slot}
                       detail={slotDetail(stage, record, paths)}
+                      speculation={
+                        stage === "IF" || stage === "ID" ? record.speculation[stage] : null
+                      }
                     />
                   ) : status === "blocked" ? (
                     <div className="slot blocked">Blocked</div>
                   ) : status === "end" ? (
-                    <div className="slot empty">End</div>
+                    <div className="slot end">End</div>
                   ) : (
                     <div className="slot empty">
                       <span className="sr-only">Empty</span>
@@ -158,12 +178,16 @@ export function Pipeline(props: Props) {
               );
             })}
           </div>
-          <Forwarding paths={paths} />
+          {(!prediction || paths.length > 0) && <Forwarding paths={paths} />}
         </div>
       </div>
-      <p className="caption">
-        <Caption {...props} />
-      </p>
+      {prediction ? (
+        <PredictionCaption view={prediction} />
+      ) : (
+        <p className="caption">
+          <Caption {...props} />
+        </p>
+      )}
     </section>
   );
 }

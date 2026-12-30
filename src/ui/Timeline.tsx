@@ -35,28 +35,43 @@ export function Timeline({ records }: { records: readonly CycleRecord[] }) {
                 </tr>
               </thead>
               <tbody>
-                {buildTimeline(records).map(({ slot, fetchedAt, stages }) => (
+                {buildTimeline(records).map(({ slot, fetchedAt, stages, flushedAt }) => (
                   <tr key={slot.id}>
                     <th scope="row">
                       {formatAddress(slot.pc)} {slot.instruction.op}
                       <span className="sr-only"> fetched in cycle {fetchedAt}</span>
                     </th>
-                    {stages.map((stage, i) => (
-                      <td key={i} className={stage === "EX" ? "highlight" : undefined}>
-                        {stage}
-                      </td>
-                    ))}
+                    {stages.map((stage, i) => {
+                      const flushed = records[i]!.cycle === flushedAt;
+                      return (
+                        <td
+                          key={i}
+                          className={stage === "EX" ? "highlight" : undefined}
+                          data-flushed={flushed || undefined}
+                        >
+                          {stage}
+                          {flushed && (
+                            <>
+                              <span aria-hidden="true"> ×</span>
+                              <span className="sr-only"> flushed</span>
+                            </>
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row">Fetch waits</th>
-                  {records.map(({ cycle, fetchStatus }) => (
-                    <td key={cycle}>{fetchStatus === "blocked" ? "Wait" : null}</td>
-                  ))}
-                </tr>
-              </tfoot>
+              {records.some((record) => record.fetchStatus === "blocked") && (
+                <tfoot>
+                  <tr>
+                    <th scope="row">Fetch waits</th>
+                    {records.map(({ cycle, fetchStatus }) => (
+                      <td key={cycle}>{fetchStatus === "blocked" ? "Wait" : null}</td>
+                    ))}
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
         ))}

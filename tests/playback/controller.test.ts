@@ -11,11 +11,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe.each(Object.entries({ countdown, branchDemo }))("%s playback", (_name, program) => {
-  const expected = run(program);
+const policies = ["wait", "always-taken", "always-not-taken"] as const;
+const cases = Object.entries({ countdown, branchDemo }).flatMap(([name, program]) =>
+  policies.map((policy) => ({ name, program, policy })),
+);
+
+describe.each(cases)("$name playback with $policy", ({ program, policy }) => {
+  const expected = run(program, 1000, policy);
 
   it.each(speeds)("reproduces every CPU record with autoplay at %s×", (speed) => {
     const player = createPlayback(program);
+    player.setPolicy(policy);
     player.setSpeed(speed);
     player.play();
     expect(player.getSnapshot().cpu.cycle).toBe(1);
@@ -36,6 +42,7 @@ describe.each(Object.entries({ countdown, branchDemo }))("%s playback", (_name, 
 
   it("matches direct stepping with manual and mixed controls", () => {
     const player = createPlayback(program);
+    player.setPolicy(policy);
     for (const record of expected.records) {
       player.step();
       expect(player.getSnapshot().records.at(-1)).toEqual(record);
@@ -87,6 +94,8 @@ describe("playback clock", () => {
     player.play();
     player.load(branchDemo);
     player.play();
+    player.setPolicy("always-not-taken");
+    player.play();
     const latest = callbacks.pop()!;
     const current = player.getSnapshot();
     callbacks.forEach((tick) => tick());
@@ -95,18 +104,52 @@ describe("playback clock", () => {
     expect(player.getSnapshot().cpu.cycle).toBe(2);
   });
 
-  it("drops previous history on reset or program change and retains speed", () => {
-    const player = createPlayback(countdown);
-    const initial = player.getSnapshot();
-    player.setSpeed(2);
+  it("cancels a speculative run on policy change and preserves the new policy on load", () => {
+    const player = createPlayback(branchDemo);
+    player.setSpeed(4);
+    player.setPolicy("always-not-taken");
     player.play();
-    player.reset();
-    expect(player.getSnapshot()).toEqual({ ...initial, runId: 1, speed: 2 });
+    vi.advanceTimersByTime(250);
+    const pending = player.getSnapshot();
+    expect(pending.records.at(-1)?.stages.IF?.pc).toBe(4);
+
+    player.setPolicy("always-taken");
+    const reset = player.getSnapshot();
+    expect(reset).toMatchObject({
+      runId: pending.runId + 1,
+      status: "ready",
+      speed: 4,
+      records: [],
+      cpu: { policy: "always-taken", cycle: 0 },
+    });
+    expect(vi.getTimerCount()).toBe(0);
+
     player.play();
-    player.load(branchDemo);
+    vi.advanceTimersByTime(250);
+    expect(player.getSnapshot().records.at(-1)?.stages.IF?.pc).toBe(12);
+    player.load(countdown);
     const loaded = player.getSnapshot();
-    expect(loaded).toMatchObject({ status: "ready", records: [], speed: 2, runId: 2 });
-    expect(loaded.cpu.registers[1]).toBe(1);
+    expect(loaded).toMatchObject({
+      program: countdown,
+      runId: reset.runId + 1,
+      status: "ready",
+      speed: 4,
+      records: [],
+      cpu: { policy: "always-taken", cycle: 0 },
+    });
+    expect(loaded.cpu.registers[1]).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(policies)("reset during an unresolved branch preserves %s and speed", (policy) => {
+    const player = createPlayback(branchDemo);
+    player.setPolicy(policy);
+    player.setSpeed(2);
+    const initial = player.getSnapshot();
+    player.play();
+    vi.advanceTimersByTime(500);
+    player.reset();
+    expect(player.getSnapshot()).toEqual({ ...initial, runId: initial.runId + 1 });
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -117,6 +160,7 @@ describe("playback clock", () => {
     const unsubscribe = player.subscribe(notify);
     player.pause();
     player.setSpeed(1);
+    player.setPolicy("wait");
     expect(player.getSnapshot()).toBe(first);
     player.step();
     expect(notify).toHaveBeenCalledOnce();

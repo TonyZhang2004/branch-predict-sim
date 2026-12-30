@@ -1,11 +1,21 @@
+import type { PredictionPolicy } from "../predictors/static";
 import { execute } from "./execute";
 import { fetchInstruction } from "./fetch";
 import { resolveOperands } from "./forwarding";
-import { type Program, REGISTER_COUNT, validateProgram } from "./instruction";
-import type { CpuState, CycleRecord, Decoded, RegisterWrite, Slot } from "./state";
+import { type Program, REGISTER_COUNT, validateProgram, WORD_BYTES } from "./instruction";
+import type {
+  BranchDecision,
+  CpuState,
+  CycleRecord,
+  Decoded,
+  FlushedSlot,
+  RegisterWrite,
+  Resolution,
+  Slot,
+} from "./state";
 
 /** Keep this immutable starting state to reset a run without reloading it. */
-export function createCpu(program: Program): CpuState {
+export function createCpu(program: Program, policy: PredictionPolicy = "wait"): CpuState {
   validateProgram(program);
   const instructions = program.instructions.map((instruction) => Object.freeze({ ...instruction }));
   const registers = Array<number>(REGISTER_COUNT).fill(0);
@@ -15,6 +25,7 @@ export function createCpu(program: Program): CpuState {
   }
 
   return Object.freeze({
+    policy,
     instructions: Object.freeze(instructions),
     registers: Object.freeze(registers),
     cycle: 0,
@@ -45,6 +56,40 @@ function decode(slot: Slot, registers: readonly number[]): Decoded {
   });
 }
 
+function resolvePrediction(cpu: CpuState, actual: BranchDecision | null): Resolution | null {
+  const slot = cpu.idEx?.slot;
+  if (!actual || !slot?.prediction) return null;
+  const { pc, prediction } = slot;
+  // Predicting the wrong direction still follows the right path if target == PC + 4.
+  const redirect = prediction.nextPc !== actual.nextPc;
+  const exitPc = cpu.instructions.length * WORD_BYTES;
+  return Object.freeze({
+    pc,
+    prediction,
+    actual,
+    redirect,
+    directionCorrect: prediction.taken === actual.taken,
+    // The two lost fetch opportunities cost nothing if only the drain remains.
+    lostCycles: redirect && actual.nextPc !== exitPc ? 2 : 0,
+  });
+}
+
+function youngerWork(fetched: Slot | null, decoded: Slot | null, resolution: Resolution | null) {
+  const flushed: FlushedSlot[] = [];
+  if (resolution?.redirect) {
+    if (fetched) flushed.push(Object.freeze({ stage: "IF", slot: fetched }));
+    if (decoded) flushed.push(Object.freeze({ stage: "ID", slot: decoded }));
+  }
+  const outcome = resolution ? (resolution.redirect ? "flushed" : "keep") : null;
+  // Even after an EX hit, a branch in ID can still invalidate the current fetch.
+  const pending = decoded?.prediction && !resolution?.redirect;
+  const speculation: CycleRecord["speculation"] = Object.freeze({
+    IF: fetched && (pending ? "pending" : outcome),
+    ID: decoded && outcome,
+  });
+  return { speculation, flushed: Object.freeze(flushed) };
+}
+
 /** Advance one clock. A drained CPU produces no extra empty cycle. */
 export function step(cpu: CpuState): { state: CpuState; record: CycleRecord } | null {
   if (cpu.done) return null;
@@ -58,17 +103,21 @@ export function step(cpu: CpuState): { state: CpuState; record: CycleRecord } | 
   const result = idEx && operands && execute(idEx.slot, operands);
   const branch = result?.branch ?? null;
   const fetch = fetchInstruction(cpu, branch);
+  const resolution = resolvePrediction(cpu, branch);
+  const redirect = resolution?.redirect;
+  const { speculation, flushed } = youngerWork(fetch.slot, ifId, resolution);
 
-  // MEM passes through the previous EX result. This subset has no loads or stores.
+  // Preserve same-cycle occupancy in the record. Only the next latches are squashed.
   const state: CpuState = Object.freeze({
+    policy: cpu.policy,
     instructions: cpu.instructions,
     registers,
     cycle: cpu.cycle + 1,
     retired: cpu.retired + (memWb ? 1 : 0),
     nextId: cpu.nextId + (fetch.slot ? 1 : 0),
-    pc: fetch.nextPc,
-    ifId: fetch.slot,
-    idEx: decoded,
+    pc: redirect ? resolution.actual.nextPc : fetch.nextPc,
+    ifId: redirect ? null : fetch.slot,
+    idEx: redirect ? null : decoded,
     exMem: idEx && Object.freeze({ slot: idEx.slot, write: result?.write ?? null }),
     memWb: exMem,
     done: fetch.status === "end" && !ifId && !idEx && !exMem,
@@ -89,6 +138,9 @@ export function step(cpu: CpuState): { state: CpuState; record: CycleRecord } | 
     nextPc: state.pc,
     operands,
     branch,
+    resolution,
+    speculation,
+    flushed,
     write,
   });
   return { state, record };
