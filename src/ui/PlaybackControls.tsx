@@ -1,18 +1,18 @@
 import { branchDemo, countdown } from "../examples/programs";
 import { speeds, type PlaybackController, type PlaybackSnapshot } from "../playback/controller";
-import type { PredictionPolicy } from "../predictors/static";
+import { isAdaptive, type PredictionPolicy } from "../predictors/predictor";
 import type { PredictionView } from "./cycleView";
+import { accuracy, counterLabel, direction, policyLabels } from "./predictorView";
 
 const programs = [
   { label: "Countdown", program: countdown },
   { label: "Branch demo", program: branchDemo },
 ];
 
-const policies = [
-  { label: "Wait", value: "wait" },
-  { label: "Always taken", value: "always-taken" },
-  { label: "Always not taken", value: "always-not-taken" },
-] as const satisfies readonly { label: string; value: PredictionPolicy }[];
+const policies = (Object.keys(policyLabels) as PredictionPolicy[]).map((value) => ({
+  value,
+  label: policyLabels[value],
+}));
 
 const statusLabels = {
   ready: "Ready",
@@ -63,6 +63,27 @@ export function PlaybackControls({ controller, snapshot, prediction }: Props) {
   const announcement = result
     ? [`${result.title} at ${result.pc}`, result.discarded, result.action, result.cost]
     : [prediction?.title];
+  const record = snapshot.records.at(-1);
+  const change = record?.resolution?.training;
+  if (change && isAdaptive(cpu.policy)) {
+    const before = counterLabel(cpu.policy, change.before).name;
+    const after = counterLabel(cpu.policy, change.after).name;
+    announcement.push(`Counter trained from ${before} to ${after}`);
+  } else if (!prediction && record?.branch) {
+    announcement.push(`Branch ${direction(record.branch.taken)}`);
+  }
+  if (cpu.done) {
+    const { resolved, misses } = cpu.stats;
+    announcement.push(`${resolved} ${resolved === 1 ? "branch" : "branches"} resolved`);
+    if (prediction) {
+      announcement.push(
+        `${misses} ${misses === 1 ? "miss" : "misses"}`,
+        accuracy(cpu.stats).description,
+      );
+    } else {
+      announcement.push(`${cpu.stats.fetchWaits} fetch waits`);
+    }
+  }
 
   return (
     <header>

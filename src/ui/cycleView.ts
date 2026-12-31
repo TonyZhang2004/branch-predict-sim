@@ -103,8 +103,7 @@ export function predictionView(records: readonly CycleRecord[], exitPc: number, 
   if (current) {
     title = current.title;
   } else if (complete) {
-    const lost = records.reduce((sum, r) => sum + (r.resolution?.lostCycles ?? 0), 0);
-    title = `${record?.retired ?? 0} retired · ${lost} cycles lost`;
+    title = `${record?.retired ?? 0} retired · ${record?.stats.lostCycles ?? 0} cycles lost`;
   } else if (pending?.prediction) {
     const { address, direction } = describePath(pending.prediction);
     title = `Predict ${direction} · ${address}`;

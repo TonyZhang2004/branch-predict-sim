@@ -6,48 +6,73 @@ const programs = { branchDemo, countdown };
 
 describe("branch prediction traces", () => {
   it.each([
-    // Program, policy, EX cycles, direction matches, flushed slots, finish cycle.
-    ["branchDemo", "wait", [3], [], 0, 8],
-    ["branchDemo", "always-taken", [3], [true], 0, 6],
-    ["branchDemo", "always-not-taken", [3], [false], 2, 8],
-    ["countdown", "wait", [5, 9, 13], [], 0, 18],
-    ["countdown", "always-taken", [5, 7, 9], [true, true, false], 2, 14],
-    ["countdown", "always-not-taken", [5, 9, 13], [false, false, true], 2, 16],
-  ] as const)("%s with %s", (name, policy, ex, scores, flushed, finish) => {
-    const { state, records, reason } = run(programs[name], 20, policy);
-    expect(reason).toBe("complete");
-    expect(state).toMatchObject({ policy, cycle: finish });
-    expect(records.filter((r) => r.branch).map((r) => r.cycle)).toEqual(ex);
-    const resolutions = records.flatMap((r) => r.resolution ?? []);
-    expect(records.filter((r) => r.resolution).map((r) => r.cycle)).toEqual(
-      policy === "wait" ? [] : ex,
-    );
-    expect(resolutions.map((r) => r.directionCorrect)).toEqual(scores);
-    const discarded = records.flatMap((r) => r.flushed.map((f) => f.slot.id));
-    expect(discarded).toHaveLength(flushed);
+    // Program, policy, EX cycles, forecasts, flushed slots, lost cycles, waits, finish.
+    ["branchDemo", "wait", [3], "", 0, 0, 2, 8],
+    ["branchDemo", "always-taken", [3], "T", 0, 0, 0, 6],
+    ["branchDemo", "always-not-taken", [3], "N", 2, 2, 0, 8],
+    ["branchDemo", "btfnt", [3], "N", 2, 2, 0, 8],
+    ["branchDemo", "one-bit", [3], "N", 2, 2, 0, 8],
+    ["branchDemo", "two-bit", [3], "N", 2, 2, 0, 8],
+    ["countdown", "wait", [5, 9, 13], "", 0, 0, 6, 18],
+    ["countdown", "always-taken", [5, 7, 9], "TTT", 2, 2, 0, 14],
+    ["countdown", "always-not-taken", [5, 9, 13], "NNN", 2, 4, 0, 16],
+    ["countdown", "btfnt", [5, 7, 9], "TTT", 2, 2, 0, 14],
+    ["countdown", "one-bit", [5, 9, 11], "NTT", 3, 4, 0, 16],
+    ["countdown", "two-bit", [5, 9, 11], "NTT", 3, 4, 0, 16],
+  ] as const)(
+    "%s with %s",
+    (name, policy, ex, forecasts, flushed, lostCycles, fetchWaits, finish) => {
+      const { state, records, reason } = run(programs[name], 20, policy);
+      expect(reason).toBe("complete");
+      expect(state).toMatchObject({ policy, cycle: finish });
+      expect(records.filter((r) => r.branch).map((r) => r.cycle)).toEqual(ex);
+      const resolutions = records.flatMap((r) => r.resolution ?? []);
+      expect(records.filter((r) => r.resolution).map((r) => r.cycle)).toEqual(
+        policy === "wait" ? [] : ex,
+      );
+      const actual = name === "branchDemo" ? "T" : "TTN";
+      const scores = [...forecasts].map((direction, i) => direction === actual[i]);
+      expect(resolutions.map((r) => (r.prediction.taken ? "T" : "N")).join("")).toBe(forecasts);
+      expect(resolutions.map((r) => r.directionCorrect)).toEqual(scores);
+      expect(state.stats).toEqual({
+        resolved: ex.length,
+        scored: scores.length,
+        misses: scores.filter((hit) => !hit).length,
+        lostCycles,
+        fetchWaits,
+      });
+      if (policy !== "one-bit" && policy !== "two-bit") {
+        expect(state.table).toEqual({});
+        expect(resolutions.every((r) => r.prediction.counter === null && r.training === null)).toBe(
+          true,
+        );
+      }
+      const discarded = records.flatMap((r) => r.flushed.map((f) => f.slot.id));
+      expect(discarded).toHaveLength(flushed);
 
-    const fetched = records.flatMap((r) => r.stages.IF ?? []);
-    expect(new Set(fetched.map((slot) => slot.id)).size).toBe(fetched.length);
-    expect(records.flatMap((r) => r.stages.EX ?? [])).toEqual(
-      fetched.filter((slot) => !discarded.includes(slot.id)),
-    );
-    if (policy === "wait") {
-      expect(fetched.every((slot) => slot.prediction === null)).toBe(true);
-      return;
-    }
+      const fetched = records.flatMap((r) => r.stages.IF ?? []);
+      expect(new Set(fetched.map((slot) => slot.id)).size).toBe(fetched.length);
+      expect(records.flatMap((r) => r.stages.EX ?? [])).toEqual(
+        fetched.filter((slot) => !discarded.includes(slot.id)),
+      );
+      if (policy === "wait") {
+        expect(fetched.every((slot) => slot.prediction === null)).toBe(true);
+        return;
+      }
 
-    const baseline = run(programs[name]);
-    expect(state.registers).toEqual(baseline.state.registers);
-    expect(state.retired).toBe(baseline.state.retired);
-    expect(records.flatMap((r) => r.stages.WB?.pc ?? [])).toEqual(
-      baseline.records.flatMap((r) => r.stages.WB?.pc ?? []),
-    );
-    expect(records.flatMap((r) => r.write ?? [])).toEqual(
-      baseline.records.flatMap((r) => r.write ?? []),
-    );
-    const penalty = resolutions.reduce((sum, r) => sum + r.lostCycles, 0);
-    expect(state.cycle).toBe(state.retired + 4 + penalty);
-  });
+      const baseline = run(programs[name]);
+      expect(state.registers).toEqual(baseline.state.registers);
+      expect(state.retired).toBe(baseline.state.retired);
+      expect(records.flatMap((r) => r.stages.WB?.pc ?? [])).toEqual(
+        baseline.records.flatMap((r) => r.stages.WB?.pc ?? []),
+      );
+      expect(records.flatMap((r) => r.write ?? [])).toEqual(
+        baseline.records.flatMap((r) => r.write ?? []),
+      );
+      const penalty = resolutions.reduce((sum, r) => sum + r.lostCycles, 0);
+      expect(state.cycle).toBe(state.retired + 4 + penalty);
+    },
+  );
 
   it("keeps the predicted target in ID without fetching it twice", () => {
     const { records } = run(branchDemo, 10, "always-taken");

@@ -1,4 +1,4 @@
-import { predictDirection } from "../predictors/static";
+import { lookup } from "../predictors/predictor";
 import { isBranch, WORD_BYTES } from "./instruction";
 import type { BranchDecision, CpuState, CycleRecord, Slot } from "./state";
 
@@ -9,7 +9,7 @@ type FetchResult = {
 };
 
 export function fetchInstruction(
-  { pc, instructions, nextId, policy, cycle }: CpuState,
+  { pc, instructions, nextId, policy, table, cycle }: CpuState,
   branch: BranchDecision | null,
 ): FetchResult {
   // The EX result arrives at the end of the cycle, too late for this fetch.
@@ -26,12 +26,12 @@ export function fetchInstruction(
   let prediction = null;
   let nextPc: number | null = fallThrough;
   if (isBranch(instruction)) {
-    const taken = predictDirection(policy);
-    if (taken === null) {
+    const forecast = lookup(policy, table, pc, instruction.target);
+    if (forecast === null) {
       nextPc = null;
     } else {
-      nextPc = taken ? instruction.target : fallThrough;
-      prediction = Object.freeze({ taken, nextPc, cycle: cycle + 1 });
+      nextPc = forecast.taken ? instruction.target : fallThrough;
+      prediction = Object.freeze({ ...forecast, nextPc, cycle: cycle + 1 });
     }
   }
   return {

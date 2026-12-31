@@ -1,7 +1,7 @@
 import { createCpu, step as stepCpu } from "../core/cpu";
 import type { Program } from "../core/instruction";
 import type { CpuState, CycleRecord } from "../core/state";
-import type { PredictionPolicy } from "../predictors/static";
+import type { PredictionPolicy } from "../predictors/predictor";
 import { type Clock, timeoutClock } from "./clock";
 
 export const speeds = [0.5, 1, 2, 4] as const;

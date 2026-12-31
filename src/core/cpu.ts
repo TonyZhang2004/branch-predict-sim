@@ -1,8 +1,9 @@
-import type { PredictionPolicy } from "../predictors/static";
+import { createTable, train, type PredictionPolicy } from "../predictors/predictor";
 import { execute } from "./execute";
 import { fetchInstruction } from "./fetch";
 import { resolveOperands } from "./forwarding";
 import { type Program, REGISTER_COUNT, validateProgram, WORD_BYTES } from "./instruction";
+import { advanceStats, initialStats } from "./statistics";
 import type {
   BranchDecision,
   CpuState,
@@ -26,6 +27,8 @@ export function createCpu(program: Program, policy: PredictionPolicy = "wait"): 
 
   return Object.freeze({
     policy,
+    table: createTable(),
+    stats: initialStats,
     instructions: Object.freeze(instructions),
     registers: Object.freeze(registers),
     cycle: 0,
@@ -56,22 +59,26 @@ function decode(slot: Slot, registers: readonly number[]): Decoded {
   });
 }
 
-function resolvePrediction(cpu: CpuState, actual: BranchDecision | null): Resolution | null {
+function resolvePrediction(cpu: CpuState, actual: BranchDecision | null) {
   const slot = cpu.idEx?.slot;
-  if (!actual || !slot?.prediction) return null;
+  if (!actual || !slot?.prediction) return { table: cpu.table, resolution: null };
   const { pc, prediction } = slot;
+  // Score the saved forecast, but train the latest value at this PC.
+  const { table, training } = train(cpu.policy, cpu.table, pc, actual.taken);
   // Predicting the wrong direction still follows the right path if target == PC + 4.
   const redirect = prediction.nextPc !== actual.nextPc;
   const exitPc = cpu.instructions.length * WORD_BYTES;
-  return Object.freeze({
+  const resolution: Resolution = Object.freeze({
     pc,
     prediction,
+    training,
     actual,
     redirect,
     directionCorrect: prediction.taken === actual.taken,
     // The two lost fetch opportunities cost nothing if only the drain remains.
     lostCycles: redirect && actual.nextPc !== exitPc ? 2 : 0,
   });
+  return { table, resolution };
 }
 
 function youngerWork(fetched: Slot | null, decoded: Slot | null, resolution: Resolution | null) {
@@ -102,14 +109,18 @@ export function step(cpu: CpuState): { state: CpuState; record: CycleRecord } | 
   const operands = idEx && resolveOperands(idEx, exMem?.write ?? null, write);
   const result = idEx && operands && execute(idEx.slot, operands);
   const branch = result?.branch ?? null;
+  // IF reads the starting table. EX updates are visible from the next cycle.
   const fetch = fetchInstruction(cpu, branch);
-  const resolution = resolvePrediction(cpu, branch);
+  const { table, resolution } = resolvePrediction(cpu, branch);
+  const stats = advanceStats(cpu.stats, branch, resolution, fetch.status);
   const redirect = resolution?.redirect;
   const { speculation, flushed } = youngerWork(fetch.slot, ifId, resolution);
 
   // Preserve same-cycle occupancy in the record. Only the next latches are squashed.
   const state: CpuState = Object.freeze({
     policy: cpu.policy,
+    table,
+    stats,
     instructions: cpu.instructions,
     registers,
     cycle: cpu.cycle + 1,
@@ -126,6 +137,8 @@ export function step(cpu: CpuState): { state: CpuState; record: CycleRecord } | 
   const record: CycleRecord = Object.freeze({
     cycle: state.cycle,
     retired: state.retired,
+    table,
+    stats,
     registers,
     stages: Object.freeze({
       IF: fetch.slot,

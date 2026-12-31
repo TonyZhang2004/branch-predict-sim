@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createCpu } from "../../src/core/cpu";
 import { branchDemo, countdown } from "../../src/examples/programs";
 import { createPlayback, speeds } from "../../src/playback/controller";
 import { run } from "../core/run";
@@ -11,7 +12,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const policies = ["wait", "always-taken", "always-not-taken"] as const;
+const policies = [
+  "wait",
+  "always-taken",
+  "always-not-taken",
+  "btfnt",
+  "one-bit",
+  "two-bit",
+] as const;
 const cases = Object.entries({ countdown, branchDemo }).flatMap(([name, program]) =>
   policies.map((policy) => ({ name, program, policy })),
 );
@@ -35,7 +43,9 @@ describe.each(cases)("$name playback with $policy", ({ program, policy }) => {
     expect(player.getSnapshot()).toBe(last);
 
     player.play();
-    expect(player.getSnapshot()).toMatchObject({ runId: last.runId + 1, cpu: { cycle: 1 }, speed });
+    const replay = player.getSnapshot();
+    expect(replay).toMatchObject({ runId: last.runId + 1, cpu: { cycle: 1, policy }, speed });
+    expect(replay.records).toEqual(expected.records.slice(0, 1));
     vi.runAllTimers();
     expect(player.getSnapshot().records).toEqual(last.records);
   });
@@ -102,6 +112,55 @@ describe("playback clock", () => {
     expect(player.getSnapshot()).toBe(current);
     latest();
     expect(player.getSnapshot().cpu.cycle).toBe(2);
+  });
+
+  it("keeps learned entries across pause and speed changes and clears them on reset", () => {
+    const player = createPlayback(countdown);
+    player.setPolicy("two-bit");
+    player.play();
+    vi.advanceTimersByTime(4000);
+    const trained = player.getSnapshot();
+    expect(trained.cpu.table[0x08]).toBe(2);
+    player.pause();
+    player.setSpeed(4);
+    vi.advanceTimersByTime(1000);
+    expect(player.getSnapshot().cpu).toBe(trained.cpu);
+    player.play();
+    vi.advanceTimersByTime(750);
+    expect(player.getSnapshot().cpu.table[0x08]).toBe(3);
+
+    player.reset();
+    const cold = player.getSnapshot();
+    expect(cold.cpu).toEqual(createCpu(countdown, "two-bit"));
+    expect(cold.records).toEqual([]);
+    expect(cold.speed).toBe(4);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(trained.cpu.table[0x08]).toBe(2);
+    expect(trained.cpu.stats.resolved).toBe(1);
+  });
+
+  it("isolates a new policy and program from a queued branch resolution", () => {
+    const callbacks: (() => void)[] = [];
+    const player = createPlayback(countdown, (tick) => {
+      callbacks.push(tick);
+      return () => {};
+    });
+    player.setPolicy("two-bit");
+    for (let cycle = 1; cycle <= 9; cycle++) player.step();
+    player.play(); // Cycle 10. A late tick would train the third branch at cycle 11.
+    const oldRun = player.getSnapshot();
+    player.setPolicy("one-bit");
+    expect(player.getSnapshot().cpu).toEqual(createCpu(countdown, "one-bit"));
+    for (let cycle = 1; cycle <= 5; cycle++) player.step();
+    expect(player.getSnapshot().cpu.table[0x08]).toBe(1);
+    player.load(branchDemo);
+    const cold = player.getSnapshot();
+    expect(cold.cpu).toEqual(createCpu(branchDemo, "one-bit"));
+    expect(cold.records).toEqual([]);
+    callbacks[0]!();
+    expect(player.getSnapshot()).toBe(cold);
+    expect(oldRun.cpu.table[0x08]).toBe(3);
+    expect(oldRun.cpu.stats.resolved).toBe(2);
   });
 
   it("cancels a speculative run on policy change and preserves the new policy on load", () => {

@@ -102,7 +102,7 @@ test("switching policy cancels speculation and replay clears the 4× flush histo
     "Misprediction",
   );
   await page.getByText("Cycle timeline", { exact: true }).click();
-  const rows = page.locator("details table tbody tr");
+  const rows = page.getByRole("table", { name: "Cycle timeline" }).locator("tbody tr");
   await expect(rows).toHaveCount(4);
   await expect(rows.locator("td[data-flushed]")).toHaveCount(2);
   for (const pc of ["0x04", "0x08"]) {
@@ -147,9 +147,10 @@ test("Countdown keeps the forwarding label, branch identities and timeline legib
     /Complete, cycle 14.*8 retired.*2 cycles lost/,
   );
   await expect(page.locator('[data-stage="WB"]')).toBeInViewport({ ratio: 0.99 });
-  await page.locator("summary").click();
-  await expect(page.locator("td[data-flushed]")).toHaveCount(2);
-  const branches = page.locator("tbody tr").filter({ hasText: "0x08 BNE" });
+  await page.getByText("Cycle timeline", { exact: true }).click();
+  const timeline = page.getByRole("table", { name: "Cycle timeline" });
+  await expect(timeline.locator("td[data-flushed]")).toHaveCount(2);
+  const branches = timeline.locator("tbody tr").filter({ hasText: "0x08 BNE" });
   await expect(branches).toHaveCount(4);
   await expect(branches.locator("td[data-flushed]")).toHaveCount(1);
   await expect(branches.last().locator("td[data-flushed]")).toContainText("IF");

@@ -1,8 +1,10 @@
-import type { PredictionPolicy } from "../predictors/static";
+import type { Counter, PredictionPolicy, PredictorTable, Training } from "../predictors/predictor";
 import type { Instruction } from "./instruction";
+import type { BranchStats } from "./statistics";
 
 export type BranchDecision = Readonly<{ taken: boolean; nextPc: number }>;
-export type Prediction = BranchDecision & Readonly<{ cycle: number }>;
+/** The lookup belongs to this visit, even if the same PC trains before EX. */
+export type Prediction = BranchDecision & Readonly<{ cycle: number; counter: Counter | null }>;
 
 /** One dynamic instruction. Each visit to the same PC gets a new ID. */
 export type Slot = Readonly<{
@@ -19,6 +21,7 @@ export type Resolution = Readonly<{
   directionCorrect: boolean;
   redirect: boolean;
   lostCycles: number;
+  training: Training | null;
 }>;
 
 type YoungerStage = "IF" | "ID";
@@ -42,6 +45,8 @@ type Executed = Readonly<{ slot: Slot; write: RegisterWrite | null }>;
 
 export type CpuState = Readonly<{
   policy: PredictionPolicy;
+  table: PredictorTable;
+  stats: BranchStats;
   instructions: readonly Instruction[];
   registers: readonly number[];
   cycle: number;
@@ -60,6 +65,8 @@ export type CpuState = Readonly<{
 export type CycleRecord = Readonly<{
   cycle: number;
   retired: number;
+  table: PredictorTable;
+  stats: BranchStats;
   registers: readonly number[];
   stages: Readonly<Record<"IF" | "ID" | "EX" | "MEM" | "WB", Slot | null>>;
   fetchStatus: "fetched" | "blocked" | "end";

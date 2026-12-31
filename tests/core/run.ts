@@ -1,7 +1,7 @@
 import { createCpu, step } from "../../src/core/cpu";
 import type { Program } from "../../src/core/instruction";
 import type { CycleRecord } from "../../src/core/state";
-import type { PredictionPolicy } from "../../src/predictors/static";
+import type { PredictionPolicy } from "../../src/predictors/predictor";
 
 /** Collect a bounded trace for assertions. The engine itself retains no history. */
 export function run(program: Program, maxCycles = 1000, policy: PredictionPolicy = "wait") {

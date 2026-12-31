@@ -19,7 +19,7 @@ test("stepping shows the forwarded value separately from the committed register"
   await page.goto("./");
   await expect(page.getByText("Ready", { exact: true })).toBeVisible();
   await expect(page.getByText("Cycle 0", { exact: true })).toBeVisible();
-  await expect(page.locator("details table")).not.toBeVisible();
+  await expect(page.getByRole("table", { name: "Cycle timeline" })).not.toBeVisible();
   for (let i = 0; i < 5; i++) await button(page, "Step").click();
 
   await expect(page.getByText("Cycle 5", { exact: true })).toBeVisible();
@@ -54,7 +54,7 @@ test("autoplay stops on the last write and replay starts a new trace", async ({ 
   await expect(page.locator('[data-stage="WB"]')).toContainText(/0x0C\s*ADDI/);
   await expect(page.locator('[data-register="x2"]')).toHaveText(/x2\s*100/);
   await expect(button(page, "Step")).toBeDisabled();
-  const rows = page.locator("details table tbody tr");
+  const rows = page.getByRole("table", { name: "Cycle timeline" }).locator("tbody tr");
   await expect(rows).toHaveCount(8);
   await expect(rows.filter({ hasText: /0x04\s*ADDI/ })).toHaveCount(3);
 

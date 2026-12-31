@@ -65,7 +65,12 @@ export function RecoveryTrace() {
       <summary>
         <span>Recovery trace</span> <span>Branch demo</span>
       </summary>
-      {open && <Comparison />}
+      {open && (
+        <>
+          <p>Fixed comparison · Always taken vs. Always not taken</p>
+          <Comparison />
+        </>
+      )}
     </details>
   );
 }
