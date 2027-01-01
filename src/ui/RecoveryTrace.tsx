@@ -27,7 +27,7 @@ function Outcome({
         </th>
       </tr>
       {path.rows.map((row) => (
-        <InstructionRow key={row.slot.id} row={row} records={axis} comparison />
+        <InstructionRow key={row.slot.id} row={row} records={axis} />
       ))}
     </tbody>
   );
@@ -40,7 +40,7 @@ function Comparison() {
   return (
     <>
       <table aria-label="Recovery trace">
-        <CycleHeader records={notTaken} comparison />
+        <CycleHeader records={notTaken} />
         <Outcome path={hit} axis={notTaken} />
         <Outcome path={miss} axis={notTaken} />
       </table>

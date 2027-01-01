@@ -84,7 +84,7 @@ describe("prediction captions", () => {
       action: "0x0C already in decode",
     });
     expect(predictionView(records, 16, true)).toMatchObject({
-      title: "2 retired · 0 cycles lost",
+      title: "Run complete",
       current: null,
       last: hit.current,
     });
@@ -106,7 +106,7 @@ describe("prediction captions", () => {
       last: miss.current,
     });
     expect(predictionView(records, 16, true)).toMatchObject({
-      title: "8 retired · 4 cycles lost",
+      title: "Run complete",
       last: { cycle: 13, correct: true },
     });
   });

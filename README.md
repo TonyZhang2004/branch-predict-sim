@@ -6,11 +6,13 @@ Step through a five-stage, single-issue CPU in the browser. See what the process
 
 Use Node.js 24 and npm. Run `npm ci` and then `npm run dev` from the repository root. Open the local URL printed by Vite.
 
-- Choose **Countdown** or **Branch demo**. Use Play, Pause and Step to follow the instructions. At 1× the clock advances once per second.
-- Choose a **Prediction** policy. Changing the program or policy clears the trace, learned counters and statistics at cycle 0. **Reset** does the same with the current selections. **Replay** starts a fresh run and advances immediately to cycle 1. All four actions preserve speed.
+- Choose **Countdown**, **Branch demo** or **Long loop (64)** in the program pane. Use Play, Pause and Step to follow the instructions. At 1× the clock advances once per second.
+- Choose a **Predictor**. Changing the program or policy clears the trace, learned counters and statistics at cycle 0. **Reset** does the same with the current selections. **Replay** starts a fresh run and advances immediately to cycle 1. All four actions preserve speed.
 - With the simulator focused, press Space to play or pause and Right Arrow to advance one cycle. Buttons and selectors retain their native keyboard behavior.
-- Focus an occupied stage to highlight its instruction in the program. Expand **Cycle timeline** to see each visit to a loop address on its own row.
-- At cycle 5 of Countdown, the branch reads 2 from MEM as WB commits 3 to x1. The arrow shows which value the comparison uses.
+- Drag the divider or focus it and use the arrow keys to resize the program pane. Double-click to restore the original split. On phones the program sits above the matrix.
+- **Stage history** keeps the last four to eight cycles in view, depending on the pane width. Hover over a program line to find all visible visits to that address. Hover over one cell to trace just that visit.
+- Choose an earlier cycle or page through history to inspect a snapshot. The header keeps the live cycle visible. **Latest** returns to the live view. Stepping and resuming continue from the live CPU.
+- Open **Details** for branch outcomes and forwarding, **Branches** for resolved visits, **Registers** to inspect committed values or **Predictor** for training. At cycle 5 of Countdown, the branch reads 2 from MEM as WB commits 3 to x1.
 
 The [playback controller](src/playback/controller.ts) drives the engine and keeps a record of each cycle. The [React views](src/ui/) render these records. Changing animation speed or enabling reduced motion preserves the instruction trace.
 
@@ -31,7 +33,7 @@ The adaptive predictors keep an independent counter for each branch address. Fet
 
 ## Watch a loop exit
 
-Choose **Countdown** and **Two-bit**, then expand **Branch history**. The branch at `0x08` jumps back to `0x04` twice before falling through to `0x0C`. Each row appears when the branch resolves.
+Choose **Countdown** and **Two-bit**, then open **Branches**. The branch at `0x08` jumps back to `0x04` twice before falling through to `0x0C`. Each row appears when the branch resolves.
 
 | IF cycle | Lookup | Forecast | EX cycle | Actual | Training | Cycles lost |
 | ---: | --- | --- | ---: | --- | --- | ---: |
@@ -43,7 +45,7 @@ In cycle 9, IF reads `10` just before EX trains the previous visit to `11`. The 
 
 Repeat with **One-bit**. The forecasts and timing are identical, but the loop exit changes the one-bit counter to `0`. On another visit, One-bit would predict a fall-through and Two-bit would still predict taken.
 
-**Resolved** counts all branches that reach EX. **Misses** counts incorrect directions. **Accuracy** is the fraction of scored forecasts with the correct direction. A dash means there are no scored forecasts yet. **Wait** makes no forecasts and reports blocked fetch cycles separately.
+**Long loop (64)** uses the same instructions with an initial count of 64. With Two-bit it finishes in 138 cycles. An eight-column window then shows cycles 131–138. The engine retains the whole run for inspection and computes accuracy from forecasts that reached EX. **Wait** makes no forecasts.
 
 ## Follow a redirect
 
@@ -52,12 +54,12 @@ Select **Branch demo**, choose a policy and step to cycle 3. The branch at `0x00
 | Policy | What happens in cycle 3 | Finish |
 | --- | --- | --- |
 | Wait | Fetch has waited two cycles for EX. It can fetch the target in cycle 4. | Cycle 8 |
-| Always taken | The target is already in decode. **Keep** confirms it can continue. | Cycle 6 |
-| Always not taken | **Flushed** marks `0x04` and `0x08`. Fetch restarts at `0x0C` in cycle 4. | Cycle 8 |
+| Always taken | The target is already in decode. A green check confirms it can continue. | Cycle 6 |
+| Always not taken | A red × marks `0x04` and `0x08` as flushed. Fetch restarts at `0x0C` in cycle 4. | Cycle 8 |
 
-BTFNT and both adaptive policies follow the same path as Always not taken on this first forward branch. In all six runs, only x4 changes. **Pending** marks instructions fetched behind an unresolved prediction. A red × in the timeline marks each discarded instruction's final stage. None of these instructions can write a register.
+BTFNT and both adaptive policies follow the same path as Always not taken on this first forward branch. In all six runs, only x4 changes. Discarded instructions never write a register.
 
-Open **Cycle timeline** during either example. A navy column header marks each prediction's resolution. Follow the green check for work that continues or the blue arrow for the corrected fetch. The **Cycles lost** row shows the delay at each resolution.
+The navy outline marks the inspected cycle. A blue arrow marks a corrected fetch. The **Lost** row shows each redirect's cost. In Wait mode, **Waits** marks blocked fetch cycles.
 
 After **Branch demo** finishes, open **Recovery trace** to compare Always taken and Always not taken on one time axis. Both traces run independently of playback. The shared branch is omitted so you can see why the same instruction at `0x0C` writes back in cycle 6 or cycle 8.
 

@@ -95,7 +95,10 @@ function rule(policy: PredictionPolicy) {
   }
 }
 
-export function predictorView(cpu: CpuState, records: readonly CycleRecord[]) {
+export function predictorView(
+  cpu: Pick<CpuState, "policy" | "table" | "stats">,
+  records: readonly CycleRecord[],
+) {
   const { policy, table } = cpu;
   const history = branchHistory(records);
   const last = history.at(-1);

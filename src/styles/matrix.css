@@ -1,0 +1,163 @@
+.simulator .stage-matrix {
+  container: matrix / inline-size;
+  font-size: 13px;
+
+  & .matrix-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 10px;
+    background: var(--wash);
+    border-bottom: 1px solid var(--line);
+  }
+
+  & .matrix-toolbar strong {
+    margin-right: auto;
+  }
+
+  & .matrix-toolbar button {
+    min-height: 28px;
+    min-width: 28px;
+    padding: 0 7px;
+  }
+
+  & .matrix-toolbar button[aria-label] {
+    font-size: 19px;
+    line-height: 1;
+  }
+
+  & .matrix-toolbar [aria-pressed="true"] {
+    color: var(--blue);
+    border-color: var(--blue);
+    background: var(--selection);
+  }
+
+  & .matrix-range {
+    min-width: 6ch;
+    text-align: center;
+    font-weight: 600;
+  }
+
+  & .matrix-grid {
+    --label-width: 60px;
+    /* Contain the previous frame while ResizeObserver reduces the column count. */
+    overflow: clip;
+    display: grid;
+    grid-template-columns: var(--label-width) repeat(var(--columns), minmax(0, 1fr));
+  }
+
+  /* One outline over the whole column, uninterrupted by the horizontal rules. */
+  & .matrix-grid[data-active]::after {
+    content: "";
+    grid-row: 1;
+    grid-column: var(--selected-column);
+    pointer-events: none;
+    z-index: 1;
+    border: 2px solid var(--blue);
+  }
+
+  & table {
+    grid-area: 1 / 1 / 2 / -1;
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 0;
+    border-collapse: separate;
+  }
+
+  & :is(td, th) {
+    height: 36px;
+    padding: 0;
+    text-align: center;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  & :is(td, th):not(:last-child) {
+    border-right: 1px solid var(--rule);
+  }
+
+  & th {
+    color: var(--secondary);
+    background: var(--wash);
+  }
+
+  & th:first-child {
+    text-align: left;
+    padding-left: 9px;
+    width: var(--label-width);
+  }
+
+  & th[aria-current] {
+    background: var(--blue);
+    color: white;
+  }
+
+  & table button {
+    gap: 0.25ch;
+    width: 100%;
+    height: 100%;
+    min-height: 34px;
+    padding: 0;
+    color: inherit;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  & table button:focus-visible {
+    outline-offset: -4px;
+  }
+
+  & th[aria-current] button:focus-visible {
+    outline-color: white;
+  }
+
+  & table button:enabled:hover {
+    background: transparent;
+  }
+
+  & th:not([aria-current]) button:hover,
+  & td[data-hover] {
+    background: var(--selection);
+  }
+
+  & [data-trace="kept"] {
+    color: var(--correct);
+  }
+
+  & [data-trace="flushed"],
+  & [data-cost] {
+    color: var(--wrong);
+  }
+
+  & [data-trace="recovered"] {
+    color: var(--blue);
+  }
+
+  & .matrix-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+}
+
+@container matrix (max-width: 499px) {
+  .simulator .stage-matrix {
+    & .matrix-grid {
+      --label-width: 46px;
+      font-size: 12px;
+    }
+
+    & th:first-child {
+      padding-left: 5px;
+    }
+
+    & .matrix-toolbar {
+      padding-inline: 6px;
+      gap: 4px;
+    }
+  }
+}

@@ -1,23 +1,25 @@
 .simulator {
-  --ink: #171717;
-  --secondary: #575757;
+  --ink: #1b2734;
+  --secondary: #536476;
   --blue: #174a79;
-  --selection: #d6edff;
-  --correct: #086319;
-  --kept: #d1f4ce;
-  --wrong: #b51719;
-  --flushed: #ffe0e0;
-  --pending: #965b00;
-  --line: #a1aab3;
-  --border: #757c82;
-  --radius: 6px;
+  --selection: #dceeff;
+  --correct: #106042;
+  --wrong: #ab2929;
+  --kept: #ddf4ea;
+  --flushed: #ffebe8;
+  --line: #bfc9d2;
+  --rule: #dce2e8;
+  --tabs: #e4e8ec;
+  --wash: #f5f7f9;
+  --radius: 3px;
 
-  width: min(760px, 100% - 48px);
-  margin: 64px auto 100px;
-  color: var(--ink);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   background: white;
+  color: var(--ink);
   font:
-    400 16px/1.4 "Source Code Pro",
+    400 14px/1.4 "Source Code Pro",
     monospace;
   font-synthesis: none;
   color-scheme: light;
@@ -26,31 +28,24 @@
   & * {
     box-sizing: border-box;
   }
-
   &:focus-visible,
   & :focus-visible {
     outline: 2px solid var(--blue);
-    outline-offset: 3px;
+    outline-offset: -2px;
   }
-
   & :is(h1, h2, p, ol, dl, dd) {
     margin: 0;
   }
-
-  & :is(h1, h2, strong, th) {
+  & :is(h1, h2, strong, th, b) {
     font-weight: 600;
   }
-
   & h1 {
-    font-size: 28px;
-    line-height: 1.15;
+    font-size: 18px;
+    letter-spacing: -0.4px;
   }
-
   & h2 {
-    font-size: 20px;
-    line-height: 1.25;
+    font-size: 15px;
   }
-
   & .sr-only {
     position: absolute;
     width: 1px;
@@ -59,39 +54,33 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-
   & :is(button, select) {
     color: inherit;
     background: white;
     font: inherit;
     cursor: pointer;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 0 12px;
-    min-height: 32px;
+    padding: 0 10px;
+    min-height: 31px;
   }
-
   & button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
+    gap: 6px;
   }
-
   & button:disabled {
-    color: var(--secondary);
-    background: #f2f3f4;
-    border-color: var(--line);
+    color: #8995a1;
+    background: var(--wash);
     cursor: default;
   }
-
   & button:enabled:hover,
   & select:hover {
     border-color: var(--blue);
     background-color: #eff7ff;
   }
-
-  & :is(header, .caption) svg {
+  & :is(.playback, .pane-heading, .picker) svg {
     width: 16px;
     height: 16px;
     fill: none;
@@ -99,184 +88,278 @@
     stroke-width: 1.7;
     stroke-linejoin: round;
     stroke-linecap: round;
-  }
-
-  & :is(.heading, .readout, .toolbar, .transport, .speed, .speed-options, .register-heading) {
-    display: flex;
-    align-items: center;
-  }
-
-  & .heading {
-    padding: 0 4px 12px;
-    gap: 12px 16px;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--line);
-  }
-
-  & .pickers {
-    display: flex;
-    gap: 12px;
+    flex: none;
   }
 
   & .picker {
     position: relative;
+    display: inline-flex;
+    min-width: 0;
+  }
+  & .picker select {
+    appearance: none;
+    padding-inline: 10px 36px;
     font-size: 14px;
+    max-width: 100%;
+    width: 100%;
+  }
+  & .picker svg {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
     color: var(--secondary);
   }
 
-  & select {
-    display: block;
-    appearance: none;
-    padding-right: 34px;
-    margin-top: 3px;
-    font-size: 16px;
-    color: var(--ink);
+  &
+    :is(
+      .playback,
+      h1,
+      .transport,
+      .readout,
+      .pane-heading,
+      .pane-heading h2,
+      .pane-tools,
+      .font-controls,
+      .policy,
+      .regline,
+      .regline div,
+      .panels,
+      .register-heading
+    ) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
-
-  & .picker svg {
-    pointer-events: none;
-    position: absolute;
-    right: 9px;
-    bottom: 8px;
-  }
-
-  & .readout {
-    margin-left: auto;
-    font-size: 19px;
-    font-weight: 600;
-    gap: 24px;
-    text-align: right;
-  }
-
-  & .readout span {
-    min-width: 8ch;
-  }
-
-  & .toolbar {
-    gap: 14px;
-    flex-wrap: wrap;
-    padding: 15px 3px;
+  & .playback {
+    padding: 9px 12px;
+    background: var(--wash);
     border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
   }
-
+  & h1 svg {
+    color: var(--blue);
+    width: 25px;
+    height: 25px;
+    stroke-width: 2;
+  }
   & .transport {
-    gap: 10px;
+    margin-left: auto;
+    gap: 6px;
   }
-
   & .primary {
     background: var(--blue);
     color: white;
     border-color: var(--blue);
-    min-width: 108px;
+    min-width: 90px;
     font-weight: 600;
   }
-
   & .primary:enabled:hover {
     background: #103859;
   }
-
-  & .speed {
-    border-left: 1px solid var(--line);
-    padding-left: 16px;
+  & .readout {
+    order: 1;
     gap: 14px;
+    min-width: 18ch;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--secondary);
+    border-left: 1px solid var(--line);
+    margin-left: 6px;
+    padding-left: 16px;
   }
-
-  & .speed-options button {
-    padding-inline: 9px;
-    min-width: 52px;
-    border-radius: 0;
-  }
-
-  & .speed-options button:first-child {
-    border-radius: var(--radius) 0 0 var(--radius);
-  }
-
-  & .speed-options button:last-child {
-    border-radius: 0 var(--radius) var(--radius) 0;
-  }
-
-  & .speed-options button + button {
-    margin-left: -1px;
-  }
-
-  & .speed-options button:focus-visible {
-    z-index: 1;
-  }
-
-  & .speed-options [aria-pressed="true"] {
-    background: var(--selection);
+  & .readout strong {
     color: var(--blue);
-    font-weight: 600;
+    font-size: 16px;
   }
 
-  & .inspection {
-    border-block: 1px solid var(--line);
-    padding-block: 12px;
+  & .workspace {
     display: grid;
-    grid-template-columns: 48% 52%;
+    flex: 1;
+    align-items: stretch;
   }
-
-  & .highlight {
+  & .divider {
+    background: var(--tabs);
+    border-inline: 1px solid var(--line);
+    cursor: col-resize;
+    position: relative;
+    touch-action: none;
+    user-select: none;
+  }
+  & .divider::after {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: 42%;
+    width: 2px;
+    height: 32px;
+    background: #96a4b1;
+  }
+  & .divider:hover {
     background: var(--selection);
+  }
+  & .divider:hover::after {
+    background: var(--blue);
+  }
+  & .output {
+    min-width: 0;
+    container: output / inline-size;
+  }
+  & .pane-heading,
+  & .panels {
+    background: var(--tabs);
+    color: var(--secondary);
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+  }
+  & .pane-heading {
+    justify-content: space-between;
+    padding-right: 12px;
+  }
+  & .pane-heading h2,
+  & .panels button {
+    min-height: 32px;
+    border-radius: 0;
+    padding: 5px 12px;
+    font-size: 13px;
+    background: none;
+    color: inherit;
+    border: 0;
+    border-right: 1px solid transparent;
+  }
+  & .pane-heading h2,
+  & .panels button[aria-pressed="true"] {
+    box-shadow: inset 0 2px var(--blue);
     font-weight: 600;
+    color: var(--blue);
+    background: white;
+    border-color: var(--line);
   }
-
+  & .pane-tools {
+    flex-wrap: wrap;
+    background: var(--wash);
+    padding: 7px 10px;
+    min-height: 46px;
+    border-bottom: 1px solid var(--line);
+    justify-content: space-between;
+  }
+  & .panels {
+    border-top: 4px solid var(--line);
+    gap: 0;
+    flex-wrap: wrap;
+  }
+  & .regline {
+    color: var(--secondary);
+    gap: 6px 15px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  & .regline div {
+    gap: 0.7ch;
+  }
+  & .regline dd {
+    font-weight: 600;
+    color: var(--ink);
+    font-size: 14px;
+  }
+  & .regline [data-written] dd {
+    color: var(--blue);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  & .font-controls {
+    gap: 4px;
+  }
+  & .font-controls button {
+    padding-inline: 6px;
+    min-width: 30px;
+  }
   & .program {
-    padding-right: 20px;
-    border-right: 1px solid var(--line);
-  }
-
-  & .program ol {
-    margin-top: 7px;
-    padding: 0;
-    list-style: none;
-  }
-
-  & .program li {
-    padding: 1px 8px;
+    min-width: 0;
     display: flex;
-    gap: 2ch;
-    border-radius: 4px;
+    flex-direction: column;
+  }
+  & .program ol {
+    padding: 14px 0;
+    list-style: none;
+    flex: 1;
+    background: linear-gradient(
+      90deg,
+      var(--wash) 0 5em,
+      var(--rule) 5em calc(5em + 1px),
+      white calc(5em + 1px)
+    );
+  }
+  & .comment {
+    color: var(--correct);
+    display: block;
+    padding: 0 0.5em 4px 6em;
+  }
+  & .program li + li .comment {
+    margin-top: 14px;
+  }
+  & .source-line {
+    display: grid;
+    grid-template-columns: 5em 1fr;
+    line-height: 2;
+  }
+  & .address {
+    text-align: right;
+    padding-right: 1em;
+    color: var(--secondary);
+  }
+  & .assembly {
+    padding-inline: 1em 0.5em;
+    overflow-wrap: anywhere;
+  }
+  & .assembly b {
+    display: inline-block;
+    width: 4ch;
+    color: #263dc0;
+  }
+  & .reg {
+    color: #5b338a;
+  }
+  & .number {
+    color: #94500c;
+  }
+  & .source-line[data-hover] {
+    background: var(--selection);
   }
 
   & .registers {
-    padding-left: 24px;
+    padding: 10px 14px;
   }
-
   & .register-heading {
     justify-content: space-between;
   }
-
   & .register-heading button {
-    border: 0;
-    padding-inline: 4px;
-    min-height: 25px;
-    font-size: 14px;
     color: var(--blue);
+    border: 0;
   }
-
   & .registers dl {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px 14px;
-    margin-top: 11px;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+    margin-top: 10px;
   }
-
   & .registers dl > div {
-    border-radius: var(--radius);
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
+    padding: 5px 10px;
     display: flex;
-    justify-content: center;
-    gap: 1.5ch;
-    padding-block: 4px;
+    justify-content: space-between;
+    border-radius: var(--radius);
   }
-
+  & .registers .highlight {
+    color: var(--blue);
+    background: var(--selection);
+  }
   & .marked {
     display: inline-flex;
     align-items: center;
     gap: 0.5ch;
   }
-
   & .mark {
     width: 1em;
     height: 1em;
@@ -286,152 +369,227 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-
   & [data-correct="true"] {
     color: var(--correct);
   }
-
   & [data-correct="false"] {
     color: var(--wrong);
   }
-
-  & .register-heading button:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
+}
+.simulator .cycle-details {
+  & :is(.cycle-info, .training-summary, .state-summary, .verdict, .wait-result) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding: 9px 12px;
+  }
+  & .cycle-info strong,
+  & .training-summary b,
+  & .forward {
+    color: var(--blue);
+  }
+  & .cycle-info span:last-child,
+  & .training-summary span:last-child,
+  & .verdict strong:last-child {
+    margin-left: auto;
+  }
+  & .verdict,
+  & .wait-result {
+    border-left: 3px solid;
+    font-size: 13px;
+    gap: 6px 12px;
+  }
+  & .wait-result {
+    background: var(--selection);
+    color: var(--blue);
+  }
+  & .verdict[data-correct="true"] {
+    background: var(--kept);
+  }
+  & .verdict[data-correct="false"] {
+    background: var(--flushed);
+  }
+  & .rule {
+    color: var(--secondary);
+    padding: 6px 12px;
+  }
+  & .forward {
+    text-align: center;
+    padding: 8px 12px;
+  }
+  & .state-summary {
+    font-size: 13px;
   }
 }
-
-@media (max-width: 800px) {
+@media (max-width: 860px) {
   .simulator {
-    & .heading,
-    & .readout {
-      gap: 12px;
+    & .playback {
+      gap: 6px;
+      padding: 7px 8px;
     }
-
-    & .readout {
+    & h1 {
       font-size: 16px;
     }
-  }
-}
-
-@media (max-width: 755px) {
-  .simulator {
-    & .toolbar,
-    & .heading {
-      padding-inline: 0;
-      justify-content: space-between;
-    }
-
-    & .pickers {
-      order: 1;
-      width: 100%;
-      display: grid;
-      grid-template-columns: 44fr 56fr;
-    }
-
-    & select {
-      width: 100%;
-    }
-
-    & .speed {
-      border: none;
-      padding: 0;
-    }
-
-    & .inspection {
-      grid-template-columns: 100%;
-      gap: 18px;
-    }
-
-    & .program {
-      padding: 0;
-      border: none;
-    }
-
-    & .registers {
-      padding: 0;
-    }
-  }
-}
-
-@media (max-width: 600px) {
-  .simulator {
-    margin-block: 40px 72px;
-    & .transport,
-    & .speed {
-      width: 100%;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    & .transport button {
-      padding-inline: 6px;
+    & .readout {
       min-width: 0;
-      flex: 1;
-    }
-
-    & .transport .primary {
-      flex-grow: 1.2;
-    }
-
-    & .toolbar button,
-    & select {
-      min-height: 40px;
-    }
-
-    & .picker svg {
-      bottom: 12px;
-    }
-
-    & .speed-options button {
-      min-width: 0;
-    }
-  }
-}
-
-@media (max-width: 420px) {
-  .simulator {
-    & h1 {
-      font-size: 23px;
-    }
-
-    & .pickers {
       gap: 8px;
+      padding-left: 9px;
     }
-
-    & select {
-      padding-inline: 7px 24px;
+    & .transport button {
+      padding-inline: 7px;
     }
-
-    & .picker svg {
-      right: 6px;
+    & .primary {
+      min-width: 79px;
     }
-
-    & select,
-    & .caption {
-      font-size: 14px;
+    & .program ol {
+      font-size: 13px;
+    }
+    & .program .pane-tools {
+      padding-inline: 6px;
+      gap: 4px;
+    }
+    & .program .picker select {
+      font-size: 13px;
+    }
+    & .font-controls button {
+      min-width: 27px;
+      padding-inline: 3px;
     }
   }
 }
-
-@media (max-width: 389px) {
+@media (max-width: 720px) {
   .simulator {
-    /* Keep IF, ID and EX together during a redirect. */
-    width: min(342px, 100% - 24px);
-  }
-}
-
-@media (max-width: 345px) {
-  .simulator {
-    & .pickers {
-      grid-template-columns: 1fr;
+    & .workspace {
+      display: flex;
+      flex-direction: column;
+    }
+    & .divider,
+    & .program .pane-heading,
+    & .comment {
+      display: none;
     }
     & .readout {
+      margin-left: auto;
+      order: 0;
+      border: none;
+      padding: 0;
+    }
+    & .transport {
+      width: 100%;
+    }
+    & .transport button {
+      flex: 1;
+      min-height: 35px;
+    }
+    & .picker select {
+      min-height: 35px;
+    }
+    & .program .pane-tools::before {
+      content: "Program";
+      color: var(--blue);
+      font-weight: 600;
+      font-size: 13px;
+    }
+    & .program ol {
+      padding: 5px 0;
+    }
+    & .source-line {
+      line-height: 1.75;
+    }
+    & .output {
+      border-top: 3px solid var(--line);
+    }
+  }
+}
+@media (max-width: 390px) {
+  .simulator {
+    & h1 {
       font-size: 14px;
+      gap: 4px;
+    }
+    & h1 svg {
+      width: 20px;
+    }
+    & .readout {
+      font-size: 12px;
+    }
+    & .readout strong {
+      font-size: 14px;
+    }
+    & .transport {
+      gap: 4px;
+      font-size: 13px;
+    }
+    & .transport button {
+      padding-inline: 4px;
+      gap: 4px;
+    }
+    & .primary {
+      min-width: 68px;
+    }
+    & .picker select {
+      font-size: 13px;
+    }
+  }
+}
+@media (max-width: 355px) {
+  .simulator {
+    & .readout span,
+    & .transport button:not(.primary) svg {
+      display: none;
+    }
+    & .transport .picker select {
+      padding-left: 6px;
+    }
+  }
+}
+@container output (max-width:600px) {
+  .simulator {
+    & .cycle-details {
+      font-size: 13px;
+    }
+    & .pane-tools,
+    & .cycle-details :is(.cycle-info, .training-summary, .state-summary, .verdict, .wait-result) {
+      padding: 6px 9px;
+      gap: 4px 10px;
+    }
+    & .panels button {
+      font-size: 12px;
+      padding-inline: 8px;
+    }
+    & .regline {
       gap: 6px;
     }
-    & .readout span {
-      min-width: 0;
+    & .regline div {
+      gap: 4px;
+    }
+  }
+}
+@container output (max-width:400px) {
+  .simulator {
+    & .panels button {
+      padding-inline: 5px;
+    }
+    & .pane-heading {
+      font-size: 12px;
+      padding-right: 6px;
+    }
+    & .pane-heading h2 {
+      padding-inline: 8px;
+    }
+    & .cycle-details {
+      font-size: 12px;
+    }
+    & .regline,
+    & .regline dd {
+      font-size: 12px;
+    }
+    & .cycle-details .forward {
+      padding-block: 4px;
+    }
+    & .cycle-details .verdict {
+      font-size: 12px;
     }
   }
 }

@@ -1,5 +1,3 @@
-import { useState } from "react";
-import type { BranchStats } from "../core/statistics";
 import {
   isAdaptive,
   type AdaptivePolicy,
@@ -27,7 +25,7 @@ function Arrow() {
   );
 }
 
-function CounterScale({ policy, value }: { policy: AdaptivePolicy; value: Counter }) {
+export function CounterScale({ policy, value }: { policy: AdaptivePolicy; value: Counter }) {
   const states = policy === "two-bit" ? ([0, 1, 2, 3] as const) : ([0, 1] as const);
   return (
     <div className="counter-scale">
@@ -99,16 +97,7 @@ function Decision({ view }: { view: PredictorView }) {
   );
 }
 
-export function Predictor({
-  policy,
-  view,
-  stats,
-}: {
-  policy: PredictionPolicy;
-  view: PredictorView;
-  stats: BranchStats;
-}) {
-  const waiting = policy === "wait";
+export function Predictor({ policy, view }: { policy: PredictionPolicy; view: PredictorView }) {
   return (
     <section aria-label="Predictor" className="predictor">
       <div className="predictor-heading">
@@ -121,33 +110,6 @@ export function Predictor({
       </div>
       <Decision view={view} />
       <p className="predictor-detail">{view.detail}</p>
-      <dl className="branch-stats" aria-label="Run statistics">
-        <div data-stat="resolved">
-          <dt>Resolved</dt>
-          <dd>{stats.resolved}</dd>
-        </div>
-        <div data-stat="misses">
-          <dt>Misses</dt>
-          <dd>{waiting ? "—" : stats.misses}</dd>
-        </div>
-        <div data-stat="accuracy">
-          <dt>Accuracy</dt>
-          <dd aria-description={view.accuracy.description} title={view.accuracy.description}>
-            {view.accuracy.percent}
-          </dd>
-        </div>
-        {waiting ? (
-          <div data-stat="fetchWaits">
-            <dt>Fetch waits</dt>
-            <dd>{stats.fetchWaits}</dd>
-          </div>
-        ) : (
-          <div data-stat="lostCycles">
-            <dt>Cycles lost</dt>
-            <dd>{stats.lostCycles}</dd>
-          </div>
-        )}
-      </dl>
     </section>
   );
 }
@@ -217,19 +179,13 @@ function HistoryTable({ policy, visits }: HistoryProps) {
 }
 
 export function BranchHistory({ policy, visits }: HistoryProps) {
-  const [open, setOpen] = useState(false);
   return (
-    <details
-      className="timeline branch-history"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary>Branch history</summary>
-      {open &&
-        (visits.length > 0 ? (
-          <HistoryTable policy={policy} visits={visits} />
-        ) : (
-          <p>Branches appear here when they resolve in EX.</p>
-        ))}
-    </details>
+    <section className="timeline branch-history">
+      {visits.length ? (
+        <HistoryTable policy={policy} visits={visits} />
+      ) : (
+        <p>Branches appear here when they resolve in EX.</p>
+      )}
+    </section>
   );
 }

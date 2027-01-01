@@ -55,94 +55,22 @@
     border-right: 1px solid var(--line);
   }
 
-  & thead th[data-resolution],
-  & thead:not(:has([data-resolution])) th[aria-current] {
+  & thead th[data-resolution] {
     background: var(--blue);
     color: white;
   }
-
-  & thead:has([data-resolution]) th[aria-current]:not([data-resolution]) {
-    color: var(--blue);
-    background: var(--selection);
-  }
-
-  & td[data-resolution] {
-    border-inline: 1px solid var(--blue);
-  }
-
   & td[data-trace] {
     font-weight: 600;
     white-space: nowrap;
   }
-
-  & td[data-trace="pending"],
-  & .trace-key i {
-    background: #ffefc4;
-  }
-
   & td[data-trace="kept"] {
-    background: var(--kept);
-  }
-
-  & td[data-trace="recovered"] {
-    background: var(--selection);
-  }
-
-  & td[data-flushed] {
-    color: var(--wrong);
-    background: var(--flushed);
-  }
-
-  & tfoot td {
-    font-size: 13px;
-    color: var(--secondary);
-  }
-
-  & tfoot td[data-resolution] {
-    color: var(--blue);
-    font-weight: 600;
-    border-bottom-color: var(--blue);
-  }
-
-  & td .mark {
-    vertical-align: -0.1em;
-    width: 0.85em;
-    margin-left: 2px;
-  }
-
-  & td[data-trace="kept"] .mark,
-  & .kept {
     color: var(--correct);
   }
-
-  & td[data-trace="recovered"] .mark,
-  & .recovered {
+  & td[data-trace="recovered"] {
     color: var(--blue);
   }
-
-  & .flushed {
+  & td[data-flushed] {
     color: var(--wrong);
-  }
-
-  & .trace-key {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 2ch;
-    font-size: 14px;
-    margin: 12px 6px;
-  }
-
-  & .trace-key span {
-    display: flex;
-    align-items: center;
-    gap: 0.5ch;
-  }
-
-  & .trace-key i {
-    width: 0.85em;
-    height: 0.85em;
-    border: 1px solid var(--pending);
   }
 }
 
@@ -200,18 +128,10 @@
   }
 }
 
-@media (max-width: 600px) {
-  .simulator .timeline {
-    & .trace-key {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      font-size: 13px;
-    }
-  }
-
+@container output (max-width: 600px) {
   .simulator .comparison {
     & table {
-      font-size: clamp(11px, 3.1vw, 15px);
+      font-size: clamp(11px, 3.1cqi, 15px);
     }
     & thead th:first-child {
       width: calc(12ch + 8px);

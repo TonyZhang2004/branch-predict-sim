@@ -1,7 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
+import type { Stage } from "../../src/ui/cycleView";
 
 function button(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });
+}
+
+function cell(page: Page, stage: Stage, cycle: number) {
+  return page.locator(`tr[data-stage="${stage}"] td[data-cycle="${cycle}"]`);
 }
 
 async function openBranchDemo(page: Page) {
@@ -21,60 +26,60 @@ for (const width of [1440, 768, 390]) {
       await prediction.selectOption({ label: policy });
       const hit = policy === "Always taken";
       const step = button(page, "Step");
-      const fetch = page.locator('[data-stage="IF"]');
-      const decode = page.locator('[data-stage="ID"]');
-      const execute = page.locator('[data-stage="EX"]');
-      const pipeline = page.getByRole("region", { name: "Pipeline", exact: true });
+      const details = page.locator(".cycle-details");
+      const readout = page.locator(".readout");
+      const predicted = hit ? "0x0C" : "0x04";
 
       await step.click();
       await step.click();
-      await expect(fetch).toContainText(hit ? /0x0C\s*ADDI.*Pending/s : /0x04\s*ADDI.*Pending/s);
-      await expect(decode).toContainText(/0x00\s*BNE/);
+      await expect(cell(page, "IF", 2)).toHaveAttribute("data-pc", predicted);
+      await expect(cell(page, "ID", 2)).toHaveAttribute("data-pc", "0x00");
+      await expect(details).not.toContainText(/Misprediction|Correct prediction/);
 
       await step.click();
-      await expect(page.getByText("Cycle 3", { exact: true })).toBeVisible();
-      await expect(execute).toContainText(/0x00\s*BNE.*Taken/s);
+      await expect(readout).toContainText("Cycle 3");
+      await expect(cell(page, "EX", 3)).toHaveAttribute("data-pc", "0x00");
+      await expect(details).toContainText(`Predicted ${predicted}`);
+      await expect(details).toContainText("Actual 0x0C");
       if (hit) {
-        await expect(fetch).toContainText("End");
-        await expect(decode).toContainText(/0x0C\s*ADDI.*Keep/s);
-        await expect(pipeline.getByText("Correct prediction")).toBeVisible();
-        await expect(pipeline).toContainText("0x0C already in decode");
-        await expect(pipeline).toContainText("No flush");
-        await expect(pipeline).not.toContainText("Next fetch 0x0C");
+        await expect(cell(page, "IF", 3)).not.toHaveAttribute("data-pc");
+        await expect(cell(page, "ID", 3)).toHaveAttribute("data-pc", "0x0C");
+        await expect(cell(page, "ID", 3)).toHaveAttribute("data-trace", "kept");
+        await expect(details).toContainText("Correct prediction");
+        await expect(details).toContainText("No flush");
       } else {
-        await expect(fetch).toContainText(/0x08\s*ADDI.*Flushed/s);
-        await expect(decode).toContainText(/0x04\s*ADDI.*Flushed/s);
-        for (const stage of [fetch, decode, execute]) {
-          await expect(stage).toBeInViewport({ ratio: 0.99 });
+        await expect(cell(page, "IF", 3)).toHaveAttribute("data-pc", "0x08");
+        await expect(cell(page, "ID", 3)).toHaveAttribute("data-pc", "0x04");
+        for (const stage of ["IF", "ID"] as const) {
+          await expect(cell(page, stage, 3)).toHaveAttribute("data-trace", "flushed");
+          await expect(cell(page, stage, 3)).toBeInViewport({ ratio: 0.99 });
         }
-        await expect(pipeline.getByText("Misprediction")).toBeVisible();
-        await expect(pipeline).toContainText("Next fetch 0x0C");
-        await expect(pipeline).toContainText("+2 cycles");
+        await expect(details).toContainText("Misprediction");
+        await expect(details).toContainText("Next fetch 0x0C");
+        await expect(details).toContainText("2 flushed");
+        await expect(details).toContainText("+2 cycles");
       }
       const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(pageWidth).toBeLessThanOrEqual(width);
 
-      await decode.press("ArrowRight");
-      await expect(page.getByRole("main")).toBeFocused();
-      await expect(page.getByText("Cycle 4", { exact: true })).toBeVisible();
-      await expect(page.locator('[data-stage="MEM"]')).toContainText(/0x00\s*BNE/);
-      await expect(decode).not.toContainText("0x");
+      await page.getByRole("main").press("ArrowRight");
+      await expect(readout).toContainText("Cycle 4");
+      await expect(cell(page, "MEM", 4)).toHaveAttribute("data-pc", "0x00");
+      await expect(cell(page, "ID", 4)).not.toHaveAttribute("data-pc");
       if (hit) {
-        await expect(execute).toContainText(/0x0C\s*ADDI/);
-        await expect(execute).not.toContainText(/Pending|Keep/);
+        await expect(cell(page, "EX", 4)).toHaveAttribute("data-pc", "0x0C");
+        await expect(cell(page, "IF", 4)).not.toHaveAttribute("data-pc");
       } else {
-        await expect(fetch).toContainText(/0x0C\s*ADDI/);
-        await expect(execute).not.toContainText("0x");
+        await expect(cell(page, "IF", 4)).toHaveAttribute("data-pc", "0x0C");
+        await expect(cell(page, "EX", 4)).not.toHaveAttribute("data-pc");
       }
 
       const finish = hit ? 6 : 8;
       for (let cycle = 5; cycle <= finish; cycle++) await step.click();
-      await expect(page.getByText(`Cycle ${finish}`, { exact: true })).toBeVisible();
-      await expect(page.getByText("Complete", { exact: true })).toBeVisible();
-      await expect(page.locator('[data-register="x1"]')).toHaveText(/x1\s*1/);
-      await expect(page.locator('[data-register="x2"]')).toHaveText(/x2\s*0/);
-      await expect(page.locator('[data-register="x3"]')).toHaveText(/x3\s*0/);
-      await expect(page.locator('[data-register="x4"]')).toHaveText(/x4\s*1/);
+      await expect(readout).toContainText(`Cycle ${finish}`);
+      await expect(readout).toContainText("Complete");
+      await expect(cell(page, "WB", finish)).toHaveAttribute("data-pc", "0x0C");
+      await expect(page.locator(".regline dd")).toHaveText(["0", "1", "0", "0", "1"]);
     });
   }
 }
@@ -86,73 +91,73 @@ test("switching policy cancels speculation and replay clears the 4× flush histo
   const prediction = await openBranchDemo(page);
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
   await prediction.selectOption({ label: "Always taken" });
-  await button(page, "4×").click();
+  const speed = page.getByRole("combobox", { name: "Playback speed" });
+  await speed.selectOption({ label: "4×" });
   await button(page, "Play").click();
   await page.clock.runFor(250);
-  await expect(page.locator('[data-stage="IF"]')).toContainText("Pending");
+  await expect(cell(page, "IF", 2)).toHaveAttribute("data-pc", "0x0C");
   await prediction.selectOption({ label: "Always not taken" });
   await page.clock.runFor(1000);
-  await expect(page.getByText("Cycle 0", { exact: true })).toBeVisible();
-  await expect(button(page, "4×")).toHaveAttribute("aria-pressed", "true");
-
+  await expect(page.locator(".readout")).toContainText("Cycle 0");
+  await expect(speed.locator("option:checked")).toHaveText("4×");
+  const matrix = page.getByRole("table", { name: "Stage history" });
+  await expect(matrix.locator("[data-cycle]")).toHaveCount(0);
   await button(page, "Play").click();
   await page.clock.runFor(1750);
-  await expect(page.getByText("Complete", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Pipeline", exact: true })).toContainText(
-    "Misprediction",
-  );
-  await page.getByText("Cycle timeline", { exact: true }).click();
-  const rows = page.getByRole("table", { name: "Cycle timeline" }).locator("tbody tr");
-  await expect(rows).toHaveCount(4);
-  await expect(rows.locator("td[data-flushed]")).toHaveCount(2);
+  await expect(page.locator(".readout")).toContainText("Complete");
+  await expect(page.locator(".cycle-details")).toContainText("Misprediction");
+  const flushed = matrix.locator('td[data-trace="flushed"]');
+  await expect(flushed).toHaveCount(2);
   for (const pc of ["0x04", "0x08"]) {
-    const row = rows.filter({ hasText: pc });
-    await expect(row.locator("td").nth(2)).toHaveAttribute("data-flushed");
-    await expect(row.locator("td[data-flushed] ~ td")).toHaveText(["", "", "", "", ""]);
+    await expect(matrix.locator(`tr[data-stage="EX"] td[data-pc="${pc}"]`)).toHaveCount(0);
   }
-
   await button(page, "Replay").click();
-  await expect(rows).toHaveCount(1);
-  await expect(page.locator('[data-register="x4"]')).toHaveText(/x4\s*0/);
+  await expect(matrix.locator("th[data-cycle]")).toHaveText(["1"]);
+  await expect(flushed).toHaveCount(0);
+  await expect(page.locator('.regline [data-register="x4"] dd')).toHaveText("0");
   await page.clock.runFor(500);
-  await expect(rows.locator("td[data-flushed]")).toHaveCount(2);
+  await expect(flushed).toHaveCount(2);
 });
 
-test("Countdown keeps the forwarding label, branch identities and timeline legible on phones", async ({
+test("Countdown keeps distinct visits to a branch and forwarding legible on phones", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("./");
   const policy = page.getByRole("combobox", { name: "Prediction" });
-  // Native type-ahead picks the first matching option even when arrows open the menu.
   await policy.press("a");
   await expect(policy.locator("option:checked")).toHaveText("Always taken");
-  await expect(page.getByText("Cycle 0", { exact: true })).toBeVisible();
+  await expect(page.locator(".readout")).toContainText("Cycle 0");
   const step = button(page, "Step");
   for (let i = 1; i <= 9; i++) await step.click();
 
-  await expect(page.getByText("MEM forwards x1 = 0")).toBeInViewport({ ratio: 0.99 });
-  await expect(page.locator('[data-stage="IF"]')).toContainText(/0x08 BNE.*Flushed/s);
-  await expect(page.locator('[data-stage="EX"]')).toContainText(/0x08 BNE.*Not taken/s);
+  await expect(page.locator(".cycle-details")).toContainText(/forward x1 = 0/i);
+  await expect(cell(page, "IF", 9)).toHaveAttribute("data-trace", "flushed");
+  for (const [stage, fetched] of [
+    ["IF", 9],
+    ["EX", 7],
+    ["WB", 5],
+  ] as const) {
+    const visit = cell(page, stage, 9);
+    await expect(visit).toHaveAttribute("data-pc", "0x08");
+    await expect(visit.getByRole("button")).toHaveAccessibleName(
+      new RegExp(`fetched in cycle ${fetched}`),
+    );
+  }
   await expect(page.getByRole("status")).toContainText(
-    /Misprediction at 0x08.*2 flushed.*Next fetch 0x0C/,
-  );
-  await expect(page.locator('[data-speculation="flushed"]').first()).toHaveCSS(
-    "animation-name",
-    "none",
+    /Misprediction.*0x08.*2 flushed.*Next fetch 0x0C/,
   );
 
   for (let i = 10; i <= 14; i++) await step.click();
-  await expect(page.getByRole("status")).toContainText(
-    /Complete, cycle 14.*8 retired.*2 cycles lost/,
-  );
-  await expect(page.locator('[data-stage="WB"]')).toBeInViewport({ ratio: 0.99 });
-  await page.getByText("Cycle timeline", { exact: true }).click();
-  const timeline = page.getByRole("table", { name: "Cycle timeline" });
-  await expect(timeline.locator("td[data-flushed]")).toHaveCount(2);
-  const branches = timeline.locator("tbody tr").filter({ hasText: "0x08 BNE" });
-  await expect(branches).toHaveCount(4);
-  await expect(branches.locator("td[data-flushed]")).toHaveCount(1);
-  await expect(branches.last().locator("td[data-flushed]")).toContainText("IF");
+  await expect(page.getByRole("status")).toContainText(/Complete, cycle 14/);
+  await expect(cell(page, "WB", 14)).toBeInViewport({ ratio: 0.99 });
+  await expect(cell(page, "WB", 14)).toHaveAttribute("data-pc", "0x0C");
+  const header = page.locator('th[data-cycle][aria-current="step"]');
+  await expect(header).toHaveText("14");
+  await button(page, "Earlier cycles").click();
+  await expect(page.locator(".readout")).toContainText("Cycle 14");
+  await expect(header).not.toHaveText("14");
+  await button(page, "Latest").click();
+  await expect(header).toHaveText("14");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

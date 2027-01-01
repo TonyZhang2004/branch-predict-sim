@@ -1,13 +1,18 @@
 import type { Program } from "../core/instruction";
 
-export const countdown: Program = {
-  instructions: [
-    { op: "ADDI", rd: 1, rs1: 0, imm: 3 },
-    { op: "ADDI", rd: 1, rs1: 1, imm: -1 },
-    { op: "BNE", rs1: 1, rs2: 0, target: 4 },
-    { op: "ADDI", rd: 2, rs1: 0, imm: 100 },
-  ],
-};
+function loop(iterations: number): Program {
+  return {
+    instructions: [
+      { op: "ADDI", rd: 1, rs1: 0, imm: iterations },
+      { op: "ADDI", rd: 1, rs1: 1, imm: -1 },
+      { op: "BNE", rs1: 1, rs2: 0, target: 4 },
+      { op: "ADDI", rd: 2, rs1: 0, imm: 100 },
+    ],
+  };
+}
+
+export const countdown = loop(3);
+export const longLoop = loop(64);
 
 export const branchDemo: Program = {
   initialRegisters: { 1: 1 },

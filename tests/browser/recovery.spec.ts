@@ -12,42 +12,49 @@ async function advance(page: Page, cycles: number) {
 }
 
 for (const policy of ["Always taken", "Always not taken"]) {
-  test(`live timeline reveals only elapsed work with ${policy}`, async ({ page }) => {
+  test(`the matrix reveals only elapsed work with ${policy}`, async ({ page }) => {
     await openBranchDemo(page, policy);
-    await page.getByText("Cycle timeline", { exact: true }).click();
-    const table = page.getByRole("table", { name: "Cycle timeline" });
-    const headers = table.locator("thead th");
-    const resolution = table.locator("th[data-resolution]");
-    const target = table.locator("tbody tr").filter({ hasText: /0x0C\s*ADDI/ });
+    const table = page.getByRole("table", { name: "Stage history" });
+    const headers = table.locator("th[data-cycle]");
+    const target = table.locator('td[data-pc="0x0C"]');
+    const flushed = table.locator('td[data-trace="flushed"]');
+    const costs = table.locator("tfoot td[data-cycle]");
+    const hit = policy === "Always taken";
 
     await advance(page, 2);
-    await expect(headers).toHaveCount(3);
-    await expect(resolution).toHaveCount(0);
-    await expect(table.locator('td[data-trace="pending"]')).toContainText("IF");
+    await expect(headers).toHaveText(["1", "2"]);
+    await expect(flushed).toHaveCount(0);
+    await expect(costs).toHaveText(["", ""]);
+    await expect(table.locator('tr[data-stage="IF"] td[data-cycle="2"]')).toHaveAttribute(
+      "data-trace",
+      "pending",
+    );
+    await expect(target).toHaveCount(hit ? 1 : 0);
 
     await advance(page, 1);
-    await expect(headers).toHaveCount(4);
-    await expect(resolution).toContainText("3");
-    if (policy === "Always taken") {
-      const decode = target.locator("td").nth(2);
-      await expect(decode).toHaveAttribute("data-trace", "kept");
-      await expect(decode).toContainText("ID");
-      await expect(table.locator("td[data-flushed]")).toHaveCount(0);
+    await expect(headers).toHaveText(["1", "2", "3"]);
+    await expect(costs.last()).toHaveText(hit ? "+0" : "+2");
+    if (hit) {
+      await expect(table.locator('tr[data-stage="ID"] td[data-cycle="3"]')).toHaveAttribute(
+        "data-trace",
+        "kept",
+      );
+      await expect(flushed).toHaveCount(0);
     } else {
-      await expect(table.locator("td[data-flushed]")).toHaveCount(2);
+      await expect(flushed).toHaveCount(2);
       await expect(target).toHaveCount(0);
       await advance(page, 1);
-      await expect(target.locator('td[data-trace="recovered"]')).toContainText("IF");
-      await advance(page, 4);
-      await expect(target.locator('td[data-trace="recovered"]')).toContainText([
-        "IF",
-        "ID",
-        "EX",
-        "MEM",
-        "WB",
-      ]);
-      await expect(resolution).toContainText("3");
+      await expect(target).toHaveAttribute("data-trace", "recovered");
     }
+
+    await advance(page, hit ? 3 : 4);
+    // The target address enters each stage exactly once on the correct path.
+    await expect(target).toHaveCount(5);
+    const first = hit ? 2 : 4;
+    expect(
+      await target.evaluateAll((cells) => cells.map((c) => Number(c.getAttribute("data-cycle")))),
+    ).toEqual([first, first + 1, first + 2, first + 3, first + 4]);
+    await expect(costs.nth(2)).toHaveText(hit ? "+0" : "+2");
   });
 }
 

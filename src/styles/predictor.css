@@ -1,12 +1,11 @@
 .simulator .predictor {
-  border-top: 1px solid var(--line);
-  padding: 12px 3px;
-
+  padding: 12px;
+}
+.simulator :is(.predictor, .cycle-details) {
   & .predictor-heading,
   & .counter-scale,
   & .counter-scale ol,
-  & .initial-state,
-  & .branch-stats > div {
+  & .initial-state {
     display: flex;
     align-items: center;
   }
@@ -106,39 +105,6 @@
     font-size: 14px;
     margin-top: 6px;
   }
-
-  & .branch-stats {
-    display: grid;
-    grid-template-columns: repeat(4, auto);
-    margin-top: 11px;
-    padding-top: 10px;
-    border-top: 1px solid #d9dfe5;
-  }
-
-  & .branch-stats > div {
-    justify-content: space-between;
-    gap: 1ch;
-    padding-inline: 2ch;
-    font-size: 15px;
-  }
-
-  & .branch-stats > div:first-child {
-    padding-left: 0;
-  }
-
-  & .branch-stats > div:last-child {
-    padding-right: 0;
-  }
-
-  & .branch-stats > div + div {
-    border-left: 1px solid var(--line);
-  }
-
-  & .branch-stats dd {
-    color: var(--blue);
-    font-weight: 600;
-    font-size: 17px;
-  }
 }
 
 .simulator .state-arrow {
@@ -154,6 +120,7 @@
 .simulator .branch-history {
   border-bottom: 1px solid var(--line);
   & .table-scroll {
+    max-height: 310px;
     /* The white layer covers the edge shadow once the last column is visible. */
     background:
       linear-gradient(to left, white 50%, transparent) right / 28px 100% no-repeat local,
@@ -163,8 +130,15 @@
     margin-bottom: 12px;
     white-space: nowrap;
   }
+  & thead th {
+    background: white;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
   & thead th:first-child {
     width: auto;
+    z-index: 2;
   }
   & :is(th, td) {
     padding: 7px 6px;
@@ -174,27 +148,8 @@
   }
 }
 
-@media (max-width: 735px) {
-  .simulator .predictor {
-    & .branch-stats {
-      grid-template-columns: 1fr 1fr;
-      row-gap: 7px;
-    }
-    & .branch-stats > div {
-      padding-inline: 1.5ch;
-    }
-    & .branch-stats > div:nth-child(odd) {
-      padding-left: 0;
-      border-left: none;
-    }
-    & .branch-stats > div:nth-child(even) {
-      padding-right: 0;
-    }
-  }
-}
-
-@media (max-width: 710px) {
-  .simulator .predictor {
+@container output (max-width: 710px) {
+  .simulator :is(.predictor, .cycle-details) {
     & .decision {
       font-size: 14px;
       grid-template-columns: 12ch auto;
@@ -207,14 +162,11 @@
     & .decision-values > :only-child {
       grid-column: 1 / -1;
     }
-    & .branch-stats > div {
-      font-size: 14px;
-    }
   }
 }
 
-@media (max-width: 420px) {
-  .simulator .predictor {
+@container output (max-width: 420px) {
+  .simulator :is(.predictor, .cycle-details) {
     & .predictor-heading {
       gap: 8px;
     }
@@ -239,19 +191,11 @@
       gap: 1ch;
       font-size: 14px;
     }
-    & .branch-stats > div {
-      font-size: 13px;
-      padding-inline: 1ch;
-      gap: 4px;
-    }
-    & .branch-stats dd {
-      font-size: 15px;
-    }
   }
 }
 
-@media (max-width: 365px) {
-  .simulator .predictor .counter-scale > span {
+@container output (max-width: 365px) {
+  .simulator :is(.predictor, .cycle-details) .counter-scale > span {
     display: none;
   }
 }
