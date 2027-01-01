@@ -1,6 +1,6 @@
-# Branch prediction simulator
+# Prediction Visual
 
-Step through a five-stage, single-issue CPU in the browser. See what the processor fetches before a branch resolves, which instructions survive, and how a wrong prediction affects execution time.
+Prediction Visual is a browser-based branch prediction simulator. Step through a five-stage, single-issue CPU to see what it fetches before a branch resolves, which instructions survive, and how a wrong prediction affects execution time.
 
 ## Run the simulator
 
@@ -16,7 +16,7 @@ Use Node.js 24 and npm. Run `npm ci` and then `npm run dev` from the repository 
 
 The [playback controller](src/playback/controller.ts) drives the engine and keeps a record of each cycle. The [React views](src/ui/) render these records. Changing animation speed or enabling reduced motion preserves the instruction trace.
 
-Run `npm run build` to produce the static site in `dist/` and `npm run preview` to serve it locally. The bundle includes Source Code Pro and uses relative asset paths.
+Run `npm run build` to produce the static site in `dist/` and `npm run preview` to serve it locally. The bundle uses relative asset paths and includes Fraunces for the wordmark and Source Code Pro for the simulator.
 
 ## Choose a predictor
 

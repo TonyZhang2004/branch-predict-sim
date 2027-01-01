@@ -1,3 +1,4 @@
+import crystalBall from "../assets/crystal-ball.svg";
 import { branchDemo, countdown, longLoop } from "../examples/programs";
 import { speeds, type PlaybackController, type PlaybackSnapshot } from "../playback/controller";
 import { isAdaptive, type PredictionPolicy } from "../predictors/predictor";
@@ -108,13 +109,10 @@ export function PlaybackControls({ controller, snapshot, prediction, inspected }
   return (
     <header className="playback">
       <h1>
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <circle cx="5" cy="5" r="2.7" />
-          <circle cx="5" cy="19" r="2.7" />
-          <circle cx="19" cy="5" r="2.7" />
-          <path d="M5 8v8m0 0c0-7 14 0 14-8" />
-        </svg>
-        Branch Simulator
+        <img src={crystalBall} width="44" height="44" alt="" />
+        <span className="wordmark">
+          Prediction <span>Visual</span>
+        </span>
       </h1>
       <div className="readout">
         <span>{statusLabels[status]}</span>

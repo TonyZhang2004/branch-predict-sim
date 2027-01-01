@@ -1,5 +1,39 @@
 import { expect, test, type Page } from "@playwright/test";
 
+test("the stacked wordmark, crystal ball and favicon load under the app subdirectory", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await expect(page).toHaveTitle("Prediction Visual");
+  const heading = page.getByRole("heading", { level: 1, name: "Prediction Visual", exact: true });
+  await expect(heading).toBeVisible();
+  await heading.locator("img").evaluate((img: HTMLImageElement) => img.decode());
+  const wordmark = heading.locator(".wordmark");
+  await expect(wordmark).toHaveCSS("font-family", /^Fraunces/);
+  await expect(wordmark).toHaveCSS("font-weight", "600");
+  const faces = await page.evaluate(
+    async () => (await document.fonts.load("600 19px Fraunces")).length,
+  );
+  expect(faces).toBeGreaterThan(0);
+
+  const icon = await page
+    .locator('link[rel="icon"]')
+    .evaluate((link: HTMLLinkElement) => link.href);
+  expect(icon).toBe(new URL("favicon.svg", page.url()).href);
+  const response = await page.request.get(icon);
+  expect(response.ok()).toBe(true);
+  expect(response.headers()["content-type"]).toContain("image/svg+xml");
+
+  for (const width of [1024, 768, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const stacked = await wordmark.evaluate((words: HTMLSpanElement) => {
+      const word = words.querySelector("span")!;
+      return word.offsetTop > words.offsetTop && word.offsetLeft === words.offsetLeft;
+    });
+    expect(stacked).toBe(true);
+  }
+});
+
 async function loopExit(page: Page) {
   await page.goto("./");
   await page.getByRole("combobox", { name: "Prediction" }).selectOption({ label: "Two-bit" });

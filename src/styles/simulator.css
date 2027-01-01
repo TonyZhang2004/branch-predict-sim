@@ -1,16 +1,16 @@
 .simulator {
-  --ink: #1b2734;
-  --secondary: #536476;
+  --ink: #171717;
+  --secondary: #575757;
   --blue: #174a79;
-  --selection: #dceeff;
+  --selection: #e5eff8;
   --correct: #106042;
   --wrong: #ab2929;
   --kept: #ddf4ea;
   --flushed: #ffebe8;
-  --line: #bfc9d2;
-  --rule: #dce2e8;
-  --tabs: #e4e8ec;
-  --wash: #f5f7f9;
+  --line: #c8c8c8;
+  --rule: #e3e3e3;
+  --tabs: #f0f0f0;
+  --wash: #fafafa;
   --radius: 3px;
 
   min-height: 100dvh;
@@ -40,8 +40,25 @@
     font-weight: 600;
   }
   & h1 {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
     font-size: 18px;
-    letter-spacing: -0.4px;
+  }
+  & h1 img {
+    flex: none;
+    height: auto;
+  }
+  & .wordmark {
+    font:
+      600 1.05em/1 Fraunces,
+      Georgia,
+      serif;
+    letter-spacing: -0.04em;
+  }
+  & .wordmark span {
+    display: block;
+    color: var(--blue);
   }
   & h2 {
     font-size: 15px;
@@ -71,14 +88,14 @@
     gap: 6px;
   }
   & button:disabled {
-    color: #8995a1;
+    color: #858585;
     background: var(--wash);
     cursor: default;
   }
   & button:enabled:hover,
   & select:hover {
     border-color: var(--blue);
-    background-color: #eff7ff;
+    background-color: var(--selection);
   }
   & :is(.playback, .pane-heading, .picker) svg {
     width: 16px;
@@ -115,7 +132,6 @@
   &
     :is(
       .playback,
-      h1,
       .transport,
       .readout,
       .pane-heading,
@@ -133,16 +149,9 @@
     gap: 8px;
   }
   & .playback {
-    padding: 9px 12px;
-    background: var(--wash);
+    padding: 7px 12px;
     border-bottom: 1px solid var(--line);
     flex-wrap: wrap;
-  }
-  & h1 svg {
-    color: var(--blue);
-    width: 25px;
-    height: 25px;
-    stroke-width: 2;
   }
   & .transport {
     margin-left: auto;
@@ -194,7 +203,7 @@
     top: 42%;
     width: 2px;
     height: 32px;
-    background: #96a4b1;
+    background: #939393;
   }
   & .divider:hover {
     background: var(--selection);
@@ -316,13 +325,13 @@
   & .assembly b {
     display: inline-block;
     width: 4ch;
-    color: #263dc0;
+    color: var(--blue);
   }
   & .reg {
-    color: #5b338a;
+    color: #604575;
   }
   & .number {
-    color: #94500c;
+    color: #864910;
   }
   & .source-line[data-hover] {
     background: var(--selection);
@@ -428,9 +437,6 @@
       gap: 6px;
       padding: 7px 8px;
     }
-    & h1 {
-      font-size: 16px;
-    }
     & .readout {
       min-width: 0;
       gap: 8px;
@@ -455,6 +461,14 @@
     & .font-controls button {
       min-width: 27px;
       padding-inline: 3px;
+    }
+  }
+}
+@media (max-width: 810px) {
+  .simulator h1 {
+    font-size: 16px;
+    & img {
+      width: 38px;
     }
   }
 }
@@ -502,17 +516,18 @@
     }
   }
 }
-@media (max-width: 390px) {
+@media (max-width: 405px) {
   .simulator {
     & h1 {
-      font-size: 14px;
-      gap: 4px;
+      font-size: 15px;
     }
-    & h1 svg {
-      width: 20px;
+    & h1 img {
+      width: 35px;
     }
-    & .readout {
-      font-size: 12px;
+    & .readout span,
+    & .transport button:not(.primary) svg,
+    & .program .pane-tools::before {
+      display: none;
     }
     & .readout strong {
       font-size: 14px;
@@ -535,10 +550,6 @@
 }
 @media (max-width: 355px) {
   .simulator {
-    & .readout span,
-    & .transport button:not(.primary) svg {
-      display: none;
-    }
     & .transport .picker select {
       padding-left: 6px;
     }
